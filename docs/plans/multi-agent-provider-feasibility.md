@@ -97,12 +97,12 @@ Each new agent implements `ScannerProvider` plus, when the on-disk format is not
 
 ### Gaps to close as providers multiply
 
-1. **Registry** — today Codex is hard-wired in `scanner.ts` / `index-engine.ts`. A small `providers` registry (name → factory + optional roots key) avoids N-way `if` growth.
+1. **Registry** — today Codex is hard-wired in `scanner.ts` / `index-engine.ts`. A small `providers` registry (name → factory + optional roots key) avoids N-way `if` growth. Tracked in [#135](https://github.com/RonenMars/threadbase-scanner/issues/135).
 2. **Non-file identities** — Grok sessions are directories; OpenCode/Cursor Composer are DB rows. Keep `ConversationMeta.id` as a stable absolute path-like key (`…/sessionId` or `sqlite://opencode.db#session/<id>` convention — pick one and document). Prefer real filesystem paths when a primary artifact exists.
 3. **SQLite / protobuf providers** — either:
    - extend `ScannerProvider` with an optional `discoverFromStore()` that yields virtual files / blobs, or
    - keep “file providers” only and add a parallel `StoreProvider` used only by persistent `indexAll`. Prefer the smallest extension that preserves Codex’s full-reparse path for v1 of each agent.
-4. **CLI** — library already accepts `providers` / `codexRoots`; CLI has no flags yet. Add `--providers` and `--*-roots` when the first new consumer needs them.
+4. **CLI** — library already accepts `providers` / `codexRoots`; CLI has no flags yet. Add `--providers` and `--*-roots` when the first new consumer needs them. Tracked in [#136](https://github.com/RonenMars/threadbase-scanner/issues/136).
 5. **Schema** — `provider TEXT` already exists (v3+). New names are additive string values; no migration required beyond documenting allowed `ProviderName`s.
 
 ### Incremental indexing
@@ -122,25 +122,25 @@ Default new providers to **full reparse on change** (Codex path) unless the form
 
 Ship one provider at a time, Codex template, persistent + in-memory tests:
 
-1. **Gemini CLI** (`gemini-cli`)
+1. **Gemini CLI** (`gemini-cli`). Tracked in [#137](https://github.com/RonenMars/threadbase-scanner/issues/137).
 2. **Cursor agent-transcripts** (`cursor`) — not Composer. Shipped: `src/providers/cursor.ts`. Wire name matches streamer/mobile (`cursor-cli` alias).
-3. **Grok CLI** (`grok-cli`) — session-dir discovery
-4. **Amp** (`amp`)
+3. **Grok CLI** (`grok-cli`) — session-dir discovery. Tracked in [#138](https://github.com/RonenMars/threadbase-scanner/issues/138).
+4. **Amp** (`amp`). Tracked in [#139](https://github.com/RonenMars/threadbase-scanner/issues/139).
 5. **Copilot CLI** (`copilot`) — `events.jsonl` (shipped)
 
 Each PR: provider module, fixtures, unit + `persistent-*-.test.ts`, wire discovery/sniff/getConversation/getPage, extend `ProviderName`.
 
 ### Phase 2 — SQLite store providers
 
-6. **OpenCode** (`opencode`)
-7. **Copilot VS Code Chat** (`copilot-vscode`) if still needed after CLI
+6. **OpenCode** (`opencode`). Tracked in [#140](https://github.com/RonenMars/threadbase-scanner/issues/140).
+7. **Copilot VS Code Chat** (`copilot-vscode`) if still needed after CLI. Tracked in [#141](https://github.com/RonenMars/threadbase-scanner/issues/141).
 
 Introduce a thin store-discovery helper; still upsert into the same `conversations` / FTS tables.
 
 ### Phase 3 — Hard / optional
 
-8. **Cursor Composer** (`cursor-composer`) — behind a feature flag; pin supported Cursor major versions; document 2.6 vs 3.0 index locations.
-9. **Antigravity** — only if a maintained `.pb` decoder appears; otherwise skip full-message indexing.
+8. **Cursor Composer** (`cursor-composer`) — behind a feature flag; pin supported Cursor major versions; document 2.6 vs 3.0 index locations. Tracked in [#142](https://github.com/RonenMars/threadbase-scanner/issues/142).
+9. **Antigravity** — only if a maintained `.pb` decoder appears; otherwise skip full-message indexing. Tracked in [#143](https://github.com/RonenMars/threadbase-scanner/issues/143).
 
 ### Serving (separate repo)
 
