@@ -140,6 +140,21 @@ describe("extractSearchDelta - Codex", () => {
     ).toContain("OUTNEEDLE");
   });
 
+  it("extracts custom_tool_call input (apply_patch body) and output into tools", () => {
+    expect(
+      extractSearchDelta(
+        codex({
+          type: "custom_tool_call",
+          name: "apply_patch",
+          input: "*** Begin Patch PATCHNEEDLE",
+        }),
+      ).tools,
+    ).toContain("PATCHNEEDLE");
+    expect(
+      extractSearchDelta(codex({ type: "custom_tool_call_output", output: "CUSTOUTNEEDLE" })).tools,
+    ).toContain("CUSTOUTNEEDLE");
+  });
+
   it("skips developer/system roles", () => {
     const d = extractSearchDelta(
       codex({
