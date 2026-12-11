@@ -167,6 +167,50 @@ describe("extractSearchDelta - Codex", () => {
   });
 });
 
+describe("extractSearchDelta - Copilot", () => {
+  const copilot = (type: string, data: Record<string, unknown>) => ({
+    type,
+    id: "evt-1",
+    parentId: null,
+    timestamp: "2026-01-01T00:00:00.000Z",
+    data,
+  });
+
+  it("indexes tool call arguments", () => {
+    const d = extractSearchDelta(
+      copilot("assistant.message", {
+        messageId: "m1",
+        content: "",
+        toolRequests: [{ toolCallId: "t1", name: "bash", arguments: { command: "ARGNEEDLE" } }],
+      }),
+    );
+    expect(d.tools).toContain("ARGNEEDLE");
+  });
+
+  it("indexes tool execution output into tools, not text", () => {
+    const d = extractSearchDelta(
+      copilot("tool.execution_complete", {
+        toolCallId: "t1",
+        success: true,
+        result: { content: "OUTNEEDLE" },
+      }),
+    );
+    expect(d.tools).toContain("OUTNEEDLE");
+    expect(d.text).toBe("");
+  });
+
+  it("falls back to detailedContent and caps one output at the payload budget", () => {
+    const d = extractSearchDelta(
+      copilot("tool.execution_complete", {
+        toolCallId: "t1",
+        result: { detailedContent: `DETAILNEEDLE${"x".repeat(SEARCH_BUDGET.toolPayloadMax)}` },
+      }),
+    );
+    expect(d.tools).toContain("DETAILNEEDLE");
+    expect(d.tools.length).toBe(SEARCH_BUDGET.toolPayloadMax);
+  });
+});
+
 describe("capToolPayload", () => {
   it("caps one oversized payload at toolPayloadMax", () => {
     const capped = capToolPayload("x".repeat(SEARCH_BUDGET.toolPayloadMax * 3));

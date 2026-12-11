@@ -107,13 +107,19 @@ export function extractSearchDelta(entry: Record<string, unknown>): SearchDocume
   return extractClaudeDelta(entry);
 }
 
-// Copilot's message text and tool-call arguments. Reuses the provider's own
-// line mapping, so search indexes exactly what the conversation shows.
+// Copilot's message text, tool-call arguments and tool output. Reuses the
+// provider's own line mapping, so search indexes exactly what the conversation
+// shows. Results arrive as separate `toolResults` messages, never on the call.
 function extractCopilotDelta(entry: Record<string, unknown>): SearchDocumentDelta {
   const message = parseCopilotJsonlLine(JSON.stringify(entry));
   if (!message) return emptySearchDocument();
-  const tools = (message.metadata?.toolUseBlocks ?? [])
-    .map((block) => capToolPayload(block.input))
+  const tools = [
+    ...(message.metadata?.toolUseBlocks ?? []).map((block) => capToolPayload(block.input)),
+    // Permission decisions ("Approved", denial feedback) carry `permission` and stay unindexed.
+    ...(message.metadata?.toolResults ?? [])
+      .filter((block) => !("permission" in block.content))
+      .map((block) => capToolPayload(block.content.output)),
+  ]
     .filter(Boolean)
     .join(SEP);
   return { text: message.text, thinking: "", tools };
