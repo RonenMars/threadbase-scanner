@@ -32,7 +32,10 @@
 // now a user message, which moves the message indexes after it.
 // v13: project_root + worktree_path on conversations + a reindex, so a repo and
 // its linked worktrees can be grouped (see readProjectRoot in git.ts).
-export const SCHEMA_VERSION = 13;
+// v14: reindex only — the search document changed (Codex custom tool input,
+// Copilot tool results, decoded JSON escapes, no base64 images, Claude tool
+// output indexed once).
+export const SCHEMA_VERSION = 14;
 
 export const SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS conversation_files (
