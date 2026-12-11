@@ -77,6 +77,63 @@ describe("extractSearchDelta - Claude", () => {
     expect(d.tools).toContain("STRUCTUREDNEEDLE");
   });
 
+  it("skips base64 image blocks in tool_result content and toolUseResult", () => {
+    const image = {
+      type: "image",
+      source: { type: "base64", media_type: "image/png", data: "iVBORw0KGgo".repeat(400) },
+    };
+    const d = extractSearchDelta(
+      claudeUser(
+        [{ type: "tool_result", content: [{ type: "text", text: "SCREENSHOTNEEDLE" }, image] }],
+        {
+          toolUseResult: [{ type: "text", text: "RESULTNEEDLE" }, image],
+        },
+      ),
+    );
+    expect(d.tools).toContain("SCREENSHOTNEEDLE");
+    expect(d.tools).toContain("RESULTNEEDLE");
+    expect(d.tools).not.toContain("iVBORw0KGgo");
+    expect(d.tools).not.toContain("image/png");
+  });
+
+  it("indexes nothing for an image-only tool_result block, including MCP-shaped images", () => {
+    const blob = "iVBORw0KGgo".repeat(400);
+    const d = extractSearchDelta(
+      claudeUser([
+        {
+          type: "tool_result",
+          content: [
+            { type: "image", source: { type: "base64", media_type: "image/png", data: blob } },
+          ],
+        },
+        { type: "tool_result", content: [{ type: "image", data: blob, mimeType: "image/png" }] },
+      ]),
+    );
+    expect(d.tools).toBe("");
+  });
+
+  it("skips a toolUseResult that is itself an image (Read of an image file)", () => {
+    const d = extractSearchDelta(
+      claudeUser([{ type: "tool_result", content: "short" }], {
+        toolUseResult: {
+          type: "image",
+          file: { base64: "/9j/4AAQSkZJRg".repeat(300), type: "image/jpeg", originalSize: 1 },
+        },
+      }),
+    );
+    expect(d.tools).toBe("short");
+  });
+
+  it("keeps ordinary long tokens such as hashes and UUIDs", () => {
+    const sha = "a".repeat(64);
+    const uuid = "123e4567-e89b-12d3-a456-426614174000";
+    const d = extractSearchDelta(
+      claudeUser([{ type: "tool_result", content: { stdout: `${sha} ${uuid}` } }]),
+    );
+    expect(d.tools).toContain(sha);
+    expect(d.tools).toContain(uuid);
+  });
+
   it("ignores isMeta entries", () => {
     const d = extractSearchDelta(claudeUser("ignored", { isMeta: true }));
     expect(d).toEqual(emptySearchDocument());
@@ -208,6 +265,28 @@ describe("extractSearchDelta - Copilot", () => {
     );
     expect(d.tools).toContain("DETAILNEEDLE");
     expect(d.tools.length).toBe(SEARCH_BUDGET.toolPayloadMax);
+  });
+});
+
+describe("extractSearchDelta - Codex image output", () => {
+  it("skips input_image data URLs but keeps sibling text", () => {
+    const d = extractSearchDelta({
+      type: "response_item",
+      payload: {
+        type: "function_call_output",
+        output: [
+          { type: "input_text", text: "SHOTNEEDLE" },
+          {
+            type: "input_image",
+            image_url: `data:image/png;base64,${"iVBORw0KGgo".repeat(400)}`,
+            detail: "auto",
+          },
+        ],
+      },
+    });
+    expect(d.tools).toContain("SHOTNEEDLE");
+    expect(d.tools).not.toContain("iVBORw0KGgo");
+    expect(d.tools).not.toContain("data:image");
   });
 });
 

@@ -94,7 +94,18 @@ function stringifyPayload(value: unknown): string {
   return leaves.join("\n");
 }
 
+// Image blocks carry their pixels inline: Claude `{type:"image", source:{type:"base64",
+// data}}` (also the top-level toolUseResult of a Read on an image file) and Codex
+// `{type:"input_image", image_url:"data:image/...;base64,..."}`. The blob matches nothing
+// a user would search for and would fill the per-payload cap ahead of any text after it.
+function isImageBlock(value: unknown): boolean {
+  if (value === null || typeof value !== "object") return false;
+  const type = (value as { type?: unknown }).type;
+  return type === "image" || type === "input_image";
+}
+
 function collectStrings(value: unknown, out: string[]): void {
+  if (isImageBlock(value)) return;
   if (typeof value === "string") {
     if (value) out.push(value);
   } else if (Array.isArray(value)) {
