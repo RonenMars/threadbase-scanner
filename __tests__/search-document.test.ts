@@ -68,9 +68,9 @@ describe("extractSearchDelta - Claude", () => {
     expect(d.text).toBe("");
   });
 
-  it("indexes the top-level toolUseResult, not just message.content", () => {
+  it("indexes the top-level toolUseResult when the tool_result block carries nothing", () => {
     const d = extractSearchDelta(
-      claudeUser([{ type: "tool_result", content: "short" }], {
+      claudeUser([{ type: "tool_result", content: "" }], {
         toolUseResult: { stdout: "STRUCTUREDNEEDLE from the command" },
       }),
     );
@@ -82,18 +82,24 @@ describe("extractSearchDelta - Claude", () => {
       type: "image",
       source: { type: "base64", media_type: "image/png", data: "iVBORw0KGgo".repeat(400) },
     };
-    const d = extractSearchDelta(
-      claudeUser(
-        [{ type: "tool_result", content: [{ type: "text", text: "SCREENSHOTNEEDLE" }, image] }],
-        {
-          toolUseResult: [{ type: "text", text: "RESULTNEEDLE" }, image],
-        },
-      ),
+    // Block route: the tool_result block carries the output.
+    const block = extractSearchDelta(
+      claudeUser([
+        { type: "tool_result", content: [{ type: "text", text: "SCREENSHOTNEEDLE" }, image] },
+      ]),
     );
-    expect(d.tools).toContain("SCREENSHOTNEEDLE");
-    expect(d.tools).toContain("RESULTNEEDLE");
-    expect(d.tools).not.toContain("iVBORw0KGgo");
-    expect(d.tools).not.toContain("image/png");
+    expect(block.tools).toContain("SCREENSHOTNEEDLE");
+    // toolUseResult route: used only when the block yields no text.
+    const result = extractSearchDelta(
+      claudeUser([{ type: "tool_result", content: [image] }], {
+        toolUseResult: [{ type: "text", text: "RESULTNEEDLE" }, image],
+      }),
+    );
+    expect(result.tools).toContain("RESULTNEEDLE");
+    for (const d of [block, result]) {
+      expect(d.tools).not.toContain("iVBORw0KGgo");
+      expect(d.tools).not.toContain("image/png");
+    }
   });
 
   it("indexes nothing for an image-only tool_result block, including MCP-shaped images", () => {
@@ -132,6 +138,15 @@ describe("extractSearchDelta - Claude", () => {
     );
     expect(d.tools).toContain(sha);
     expect(d.tools).toContain(uuid);
+  });
+
+  it("does not index toolUseResult again when the tool_result block already has the output", () => {
+    const d = extractSearchDelta(
+      claudeUser([{ type: "tool_result", content: "DUPNEEDLE from the command" }], {
+        toolUseResult: { stdout: "DUPNEEDLE from the command" },
+      }),
+    );
+    expect(d.tools).toBe("DUPNEEDLE from the command");
   });
 
   it("ignores isMeta entries", () => {

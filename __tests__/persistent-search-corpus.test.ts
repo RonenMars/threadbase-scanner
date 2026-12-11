@@ -142,11 +142,11 @@ describe("persistent search corpus", () => {
     expect((await search("STRINGRESULTNEEDLE")).map((h) => h.meta.sessionId)).toEqual(["sa"]);
   });
 
-  it("finds a term in the top-level structured toolUseResult", async () => {
+  it("finds a term in the top-level structured toolUseResult when the tool_result block is empty", async () => {
     write(
       "a.jsonl",
       userText("sa", "2026-01-01T00:00:00.000Z", "hello") +
-        toolResult("sa", "2026-01-01T00:01:00.000Z", "short", {
+        toolResult("sa", "2026-01-01T00:01:00.000Z", "", {
           stdout: "STRUCTUREDRESULTNEEDLE from the command",
         }),
     );
@@ -157,7 +157,7 @@ describe("persistent search corpus", () => {
     write(
       "a.jsonl",
       userText("sa", "2026-01-01T00:00:00.000Z", "hello") +
-        toolResult("sa", "2026-01-01T00:01:00.000Z", "short", {
+        toolResult("sa", "2026-01-01T00:01:00.000Z", "", {
           stdout: "running suite\nFAILEDNEEDLE in step 3",
           stderr: "",
         }),
@@ -170,7 +170,7 @@ describe("persistent search corpus", () => {
     write(
       "a.jsonl",
       userText("sa", "2026-01-01T00:00:00.000Z", "hello") +
-        toolResult("sa", "2026-01-01T00:01:00.000Z", "short", {
+        toolResult("sa", "2026-01-01T00:01:00.000Z", "", {
           stdout: "running suite\nFAILEDNEEDLE in step 3",
         }),
     );
