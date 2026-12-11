@@ -410,7 +410,7 @@ describe("Copilot line parser and search document", () => {
     expect(text).toContain("README.md and package.json");
     expect(text).not.toContain("side-channel");
     expect(text).not.toContain("current_datetime");
-    expect(tools).toContain('"command":"ls"');
+    expect(tools).toMatch(/^ls$/m);
   });
 });
 
