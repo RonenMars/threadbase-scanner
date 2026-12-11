@@ -186,15 +186,11 @@ function extractClaudeDelta(entry: Record<string, unknown>): SearchDocumentDelta
   const msg = entry.message as Record<string, unknown> | undefined;
   const content = msg?.content;
 
-  const tools = [
-    extractClaudeToolContent(content),
-    // Claude stores the rich/structured tool result at the JSONL entry's top
-    // level, not inside message.content — indexing only message.content would
-    // miss most real tool output (file reads, command stdout).
-    capToolPayload(entry.toolUseResult),
-  ]
-    .filter(Boolean)
-    .join(SEP);
+  // `toolUseResult` is the same output the `tool_result` block already holds
+  // (checked against ~353k real entries: ~97% of those with tool output add
+  // nothing new), so indexing both just spends the tools budget twice. It is
+  // only a fallback for when the block carries nothing.
+  const tools = extractClaudeToolContent(content) || capToolPayload(entry.toolUseResult);
 
   return {
     text: extractClaudeText(content),
