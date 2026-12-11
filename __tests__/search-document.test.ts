@@ -221,6 +221,29 @@ describe("capToolPayload", () => {
     expect(capToolPayload({ a: "NEEDLE" })).toContain("NEEDLE");
   });
 
+  it("indexes structured payloads as readable text, not JSON escapes", () => {
+    const out = capToolPayload({ stdout: "ok\nFAILED test", stderr: "", input: { cmd: "a\tb" } });
+    expect(out).not.toContain("\\n");
+    expect(out).not.toContain("\\t");
+    expect(out.split(/\s+/)).toEqual(expect.arrayContaining(["FAILED", "test", "a", "b"]));
+  });
+
+  it("flattens arrays and nested values, skipping non-text scalars", () => {
+    const out = capToolPayload([{ type: "text", text: "one\ntwo" }, { n: 5, ok: true }, null]);
+    expect(out).toContain("one\ntwo");
+    expect(out).not.toMatch(/[{}\[\]"]/);
+  });
+
+  it("returns empty for payloads with no text, and for bare scalars", () => {
+    expect(capToolPayload({ stdout: "", stderr: "", code: 0 })).toBe("");
+    expect(capToolPayload(42)).toBe("");
+  });
+
+  it("caps after flattening", () => {
+    const out = capToolPayload({ stdout: "x".repeat(SEARCH_BUDGET.toolPayloadMax * 3) });
+    expect(out.length).toBe(SEARCH_BUDGET.toolPayloadMax);
+  });
+
   it("returns empty for null/undefined", () => {
     expect(capToolPayload(null)).toBe("");
     expect(capToolPayload(undefined)).toBe("");

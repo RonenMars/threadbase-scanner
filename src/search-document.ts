@@ -81,13 +81,26 @@ export function capToolPayload(value: unknown): string {
     : raw;
 }
 
+// Non-string payloads are flattened to their string leaves joined by newlines,
+// NOT JSON.stringify'd: JSON turns a real newline into the two characters `\n`,
+// which FTS5/FlexSearch tokenize glued to the next word (`\nFAILED` -> `nfailed`).
+// Keys are dropped (`stdout`, `type`, ... would match every conversation); numbers
+// and booleans carry nothing worth searching.
 function stringifyPayload(value: unknown): string {
-  if (value === null || value === undefined) return "";
   if (typeof value === "string") return value;
-  try {
-    return JSON.stringify(value) ?? "";
-  } catch {
-    return "";
+  if (value === null || typeof value !== "object") return "";
+  const leaves: string[] = [];
+  collectStrings(value, leaves);
+  return leaves.join("\n");
+}
+
+function collectStrings(value: unknown, out: string[]): void {
+  if (typeof value === "string") {
+    if (value) out.push(value);
+  } else if (Array.isArray(value)) {
+    for (const item of value) collectStrings(item, out);
+  } else if (value !== null && typeof value === "object") {
+    for (const item of Object.values(value)) collectStrings(item, out);
   }
 }
 

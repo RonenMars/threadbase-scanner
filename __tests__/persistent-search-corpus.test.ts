@@ -153,6 +153,36 @@ describe("persistent search corpus", () => {
     expect((await search("STRUCTUREDRESULTNEEDLE")).map((h) => h.meta.sessionId)).toEqual(["sa"]);
   });
 
+  it("finds a word that follows a newline in structured Bash stdout (FTS5)", async () => {
+    write(
+      "a.jsonl",
+      userText("sa", "2026-01-01T00:00:00.000Z", "hello") +
+        toolResult("sa", "2026-01-01T00:01:00.000Z", "short", {
+          stdout: "running suite\nFAILEDNEEDLE in step 3",
+          stderr: "",
+        }),
+    );
+    expect((await search("FAILEDNEEDLE")).map((h) => h.meta.sessionId)).toEqual(["sa"]);
+    expect(await search("nFAILEDNEEDLE")).toHaveLength(0);
+  });
+
+  it("finds a word that follows a newline in structured Bash stdout (in-memory)", async () => {
+    write(
+      "a.jsonl",
+      userText("sa", "2026-01-01T00:00:00.000Z", "hello") +
+        toolResult("sa", "2026-01-01T00:01:00.000Z", "short", {
+          stdout: "running suite\nFAILEDNEEDLE in step 3",
+        }),
+    );
+    const s = new ConversationScanner({ persistent: false });
+    try {
+      const hits = await s.search("FAILEDNEEDLE", { profiles: [profile] });
+      expect(hits.map((h) => h.meta.sessionId)).toEqual(["sa"]);
+    } finally {
+      s.close();
+    }
+  });
+
   describe("system-tag wrappers", () => {
     it("does not index a token that appears only inside a system-reminder", async () => {
       write(
