@@ -96,6 +96,22 @@ describe("extractSearchDelta - Claude", () => {
     expect(d.tools).not.toContain("image/png");
   });
 
+  it("indexes nothing for an image-only tool_result block, including MCP-shaped images", () => {
+    const blob = "iVBORw0KGgo".repeat(400);
+    const d = extractSearchDelta(
+      claudeUser([
+        {
+          type: "tool_result",
+          content: [
+            { type: "image", source: { type: "base64", media_type: "image/png", data: blob } },
+          ],
+        },
+        { type: "tool_result", content: [{ type: "image", data: blob, mimeType: "image/png" }] },
+      ]),
+    );
+    expect(d.tools).toBe("");
+  });
+
   it("skips a toolUseResult that is itself an image (Read of an image file)", () => {
     const d = extractSearchDelta(
       claudeUser([{ type: "tool_result", content: "short" }], {
