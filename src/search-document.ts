@@ -223,7 +223,9 @@ function extractCodexDelta(entry: Record<string, unknown>): SearchDocumentDelta 
   const ptype = payload.type as string;
 
   if (ptype === "function_call" || ptype === "custom_tool_call") {
-    return { text: "", thinking: "", tools: capToolPayload(payload.arguments) };
+    // custom_tool_call (apply_patch etc.) carries its body in `input`, not `arguments`.
+    const body = ptype === "custom_tool_call" ? payload.input : payload.arguments;
+    return { text: "", thinking: "", tools: capToolPayload(body) };
   }
   if (ptype === "function_call_output" || ptype === "custom_tool_call_output") {
     return { text: "", thinking: "", tools: capToolPayload(payload.output) };
