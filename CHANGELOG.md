@@ -1,3 +1,5 @@
+## [0.28.7](https://github.com/RonenMars/threadbase-scanner/compare/v0.28.6...v0.28.7) (2026-12-12)
+
 ## [0.28.6](https://github.com/RonenMars/threadbase-scanner/compare/v0.28.5...v0.28.6) (2026-12-11)
 
 ## [0.28.5](https://github.com/RonenMars/threadbase-scanner/compare/v0.28.4...v0.28.5) (2026-12-11)
