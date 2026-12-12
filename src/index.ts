@@ -22,6 +22,7 @@ export {
   initialConvState as createJsonlParseState,
   parseJsonlLine,
 } from "./persistent/conversation-reducer";
+export { toMatchQuery } from "./persistent/repositories/fts.repo";
 export type { Sidecar } from "./persistent/sidecar";
 export { readSidecar, sidecarPath } from "./persistent/sidecar";
 export {
@@ -65,6 +66,12 @@ export type {
   WatchOptions,
 } from "./scanner";
 export { ConversationScanner } from "./scanner";
+export {
+  SEARCH_BUDGET,
+  SEARCH_DOC_VERSION,
+  type SearchDocument,
+} from "./search-document";
+export { buildContentMatch, generateMatches } from "./search-matches";
 export type { NameSlot, NameSlots, ResolvedSessionName } from "./session-name";
 export {
   applyNameCandidate,
