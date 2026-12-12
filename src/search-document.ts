@@ -12,6 +12,10 @@ import { cleanSystemTags } from "./tags";
 // makes the two coincide; Hebrew/CJK/emoji cost 2-3 UTF-8 bytes per unit, so a
 // 64K `textMax` can hold ~128-192 KB on disk. Size index-growth estimates from
 // that, and don't describe these as byte caps.
+// Bumped whenever the extraction rules below change, so a consumer that stores
+// documents knows which ones were built by older rules and must be rebuilt.
+export const SEARCH_DOC_VERSION = 1;
+
 export const SEARCH_BUDGET = {
   textMax: 64 * 1024,
   thinkingMax: 32 * 1024,

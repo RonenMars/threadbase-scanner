@@ -157,6 +157,16 @@ export interface ConversationScannerOptions {
   // Pass `false` for the legacy in-memory path (no native dependency, no DB
   // file). Pass `{ dbPath }` to override the database location.
   persistent?: false | PersistentConfig;
+  // In-memory mode only: called once per parsed conversation the scanner keeps
+  // (messageCount > 0), with its full search document and the file's stat taken
+  // BEFORE the read, so an append during the parse leaves the stored stat older
+  // than the file and the next scan reparses it. Not called on a statCache hit.
+  // A throwing hook is logged and never fails the scan.
+  onSearchDocument?: (
+    meta: ConversationMeta,
+    doc: SearchDocument,
+    stat: { mtimeMs: number; size: number },
+  ) => void;
 }
 
 export interface WatchOptions {
@@ -218,7 +228,10 @@ export class ConversationScanner {
   // can't hit a closed DB (the watch-mode half of Bug #4).
   private inFlightReconcile: Promise<void> | null = null;
 
+  private readonly onSearchDocument?: ConversationScannerOptions["onSearchDocument"];
+
   constructor(options?: ConversationScannerOptions) {
+    this.onSearchDocument = options?.onSearchDocument;
     this.conversationLRU = new LRUCache<string, CachedConversation>(
       options?.conversationCacheSize ?? 5,
     );
@@ -228,6 +241,30 @@ export class ConversationScanner {
     } else {
       this.dbPath = options?.persistent?.dbPath ?? defaultDbPath();
       this.sidecarEnabled = options?.persistent?.sidecar ?? false;
+    }
+  }
+
+  // Taken before the file is opened; see onSearchDocument. Skipped (null) when no
+  // hook is set, so a scanner without one pays no extra stat.
+  private preReadStat(filePath: string): { mtimeMs: number; size: number } | null {
+    if (!this.onSearchDocument) return null;
+    try {
+      const s = statSync(filePath);
+      return { mtimeMs: s.mtimeMs, size: s.size };
+    } catch {
+      return null;
+    }
+  }
+
+  private emitSearchDocument(
+    meta: ConversationMeta,
+    doc: SearchDocument,
+    stat: { mtimeMs: number; size: number },
+  ): void {
+    try {
+      this.onSearchDocument?.(meta, doc, stat);
+    } catch (err) {
+      getLogger().warn({ filePath: meta.filePath, err }, "onSearchDocument hook threw");
     }
   }
 
@@ -400,6 +437,8 @@ export class ConversationScanner {
                   return {
                     meta: cached.meta,
                     searchContent: this.searchContents.get(cached.meta.id),
+                    doc: null,
+                    stat: null,
                   };
                 }
               } catch {
@@ -408,6 +447,7 @@ export class ConversationScanner {
             }
           }
           try {
+            const stat = this.preReadStat(filePath);
             // Fold the search document over the same lines as the metadata
             // parse — one read of the file, not two.
             let doc = emptySearchDocument();
@@ -420,18 +460,19 @@ export class ConversationScanner {
               meta.gitBranch = resolveGitBranch(meta.projectPath);
             }
             if (meta) Object.assign(meta, resolveRoot(meta.projectPath));
-            return { meta, searchContent: capForMemory(doc, tier.snippetMax) };
+            return { meta, searchContent: capForMemory(doc, tier.snippetMax), doc, stat };
           } catch (err) {
             parseFailures++;
             log.warn({ filePath, account, provider: provider.name, err }, "scan: parse threw");
-            return { meta: null, searchContent: undefined };
+            return { meta: null, searchContent: undefined, doc: null, stat: null };
           }
         }),
       );
 
       const batchMetas: ConversationMeta[] = [];
-      for (const { meta, searchContent } of results) {
+      for (const { meta, searchContent, doc, stat } of results) {
         if (meta && meta.messageCount > 0) {
+          if (doc && stat) this.emitSearchDocument(meta, doc, stat);
           this.metadataCache.set(meta.id, meta);
           this.addToSessionIndex(meta);
           this.projects.add(meta.projectPath);
@@ -874,6 +915,7 @@ export class ConversationScanner {
     // Codex file is folded by the Threadbase reducer, yields no meta, and is
     // dropped from the index by the eviction below.
     const provider = await this.resolveProviderForFile(filePath, previous ?? null);
+    const stat = this.preReadStat(filePath);
     try {
       meta = provider
         ? await parseMetaWithProvider(provider, filePath, resolvedAccount, this.lastTier, onEntry)
@@ -914,6 +956,7 @@ export class ConversationScanner {
     this.metadataCache.set(meta.id, meta);
     this.addToSessionIndex(meta);
     this.projects.add(meta.projectPath);
+    if (stat) this.emitSearchDocument(meta, searchDoc, stat);
     const searchContent = capForMemory(searchDoc, this.lastTier.snippetMax);
     this.searchContents.set(meta.id, searchContent);
     if (previous) {

@@ -210,15 +210,21 @@ function pickBodySnippet(row: Record<string, string>) {
 }
 
 // Turn free-text into a safe FTS5 prefix query. Each whitespace-separated term
-// is wrapped in double quotes (so FTS5 special chars are treated literally) and
-// suffixed with * for prefix matching, mirroring FlexSearch's forward tokenizer.
+// is reduced to its unicode61 tokens (runs of letters, digits and private-use
+// characters) and quoted as one phrase, so FTS5 syntax is never live. A term
+// with no token is dropped: `foo &&` runs as `"foo"*` rather than ANDing an
+// empty phrase that matches nothing. The phrase gets a prefix `*`, mirroring
+// FlexSearch's forward tokenizer, unless its last token is one character: `a*`
+// or `c*` (what `c++` tokenizes to) ranks most of the index for no useful hit.
 // Terms are ANDed together. Returns "" when nothing usable remains.
-function toMatchQuery(query: string): string {
-  const terms = query
-    .trim()
-    .split(/\s+/)
-    .map((t) => t.replace(/"/g, "").trim())
-    .filter(Boolean);
-  if (terms.length === 0) return "";
-  return terms.map((t) => `"${t}"*`).join(" AND ");
+// FTS5 cannot search punctuation, so `c++` matches the token `c`.
+export function toMatchQuery(query: string): string {
+  const phrases: string[] = [];
+  for (const term of query.split(/\s+/)) {
+    const tokens = term.match(/[\p{L}\p{N}\p{Co}]+/gu);
+    if (!tokens) continue;
+    const star = tokens[tokens.length - 1].length > 1 ? "*" : "";
+    phrases.push(`"${tokens.join(" ")}"${star}`);
+  }
+  return phrases.join(" AND ");
 }
