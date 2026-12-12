@@ -274,6 +274,27 @@ export function runMigrations(db: Database): void {
     }
   }
 
+  // v13 → v14: no schema change — a reindex only. The search document changed
+  // (Codex custom tool input, Copilot tool results, decoded JSON escapes, no
+  // base64 images, Claude tool output indexed once), and a finished transcript is
+  // never appended to, so only a reparse from offset 0 rebuilds its FTS row.
+  if (current >= 1 && current < 14 && tableExists(db, "conversation_files")) {
+    if (tableExists(db, "message_checkpoints")) db.exec("DELETE FROM message_checkpoints");
+    const assignments: string[] = [];
+    if (hasColumn(db, "conversation_files", "last_indexed_offset")) {
+      assignments.push("last_indexed_offset = 0");
+    }
+    if (hasColumn(db, "conversation_files", "last_indexed_line")) {
+      assignments.push("last_indexed_line = 0");
+    }
+    if (hasColumn(db, "conversation_files", "reducer_state")) {
+      assignments.push("reducer_state = NULL");
+    }
+    if (assignments.length > 0) {
+      db.exec(`UPDATE conversation_files SET ${assignments.join(", ")}`);
+    }
+  }
+
   // Fresh DB and re-runs both no-op safely (CREATE ... IF NOT EXISTS). Creates
   // any missing tables/indexes, including the new provider indexes.
   db.exec(SCHEMA_SQL);
