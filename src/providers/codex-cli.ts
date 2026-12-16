@@ -1,9 +1,8 @@
 import fg from "fast-glob";
-import { createReadStream } from "fs";
 import { stat } from "fs/promises";
 import { basename } from "path";
-import { createInterface } from "readline";
 import { canonicalPath } from "../canonical-path";
+import { readJsonlLines } from "../jsonl-lines";
 import { getLogger } from "../logger";
 import { codexNameSlotsFor } from "../name-stores";
 import {
@@ -464,9 +463,8 @@ export async function parseCodexConversation(
   let lastUserText = "";
   let nameSlots: NameSlots = {};
 
-  const rl = createInterface({ input: createReadStream(filePath), crlfDelay: Infinity });
   try {
-    for await (const line of rl) {
+    for await (const line of readJsonlLines(filePath)) {
       if (!line.trim()) continue;
       let entry: Record<string, unknown>;
       try {

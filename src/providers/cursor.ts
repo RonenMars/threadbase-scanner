@@ -1,10 +1,10 @@
 import { createHash } from "crypto";
 import fg from "fast-glob";
-import { createReadStream, existsSync, statSync } from "fs";
+import { existsSync, statSync } from "fs";
 import { stat } from "fs/promises";
 import { basename, dirname, join, sep } from "path";
-import { createInterface } from "readline";
 import { canonicalPath } from "../canonical-path";
+import { readJsonlLines } from "../jsonl-lines";
 import { getLogger } from "../logger";
 import { cursorNameSlotsFor } from "../name-stores";
 import { applyNameCandidate, type NameSlots, resolveSessionName } from "../session-name";
@@ -586,9 +586,8 @@ export async function parseCursorConversation(
   let lastUserText = "";
   let nameSlots: NameSlots = {};
 
-  const rl = createInterface({ input: createReadStream(filePath), crlfDelay: Infinity });
   try {
-    for await (const line of rl) {
+    for await (const line of readJsonlLines(filePath)) {
       const message = parseCursorJsonlLine(line, messages.length);
       if (!message) continue;
       if (message.timestamp && (!latestTimestamp || message.timestamp > latestTimestamp)) {

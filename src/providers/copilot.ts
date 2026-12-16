@@ -1,9 +1,9 @@
 import fg from "fast-glob";
-import { createReadStream, statSync } from "fs";
+import { statSync } from "fs";
 import { stat } from "fs/promises";
 import { basename, dirname } from "path";
-import { createInterface } from "readline";
 import { canonicalPath } from "../canonical-path";
+import { readJsonlLines } from "../jsonl-lines";
 import { getLogger } from "../logger";
 import { copilotNameSlotsFor } from "../name-stores";
 import { applyNameCandidate, type NameSlots, resolveSessionName } from "../session-name";
@@ -414,9 +414,8 @@ export async function parseCopilotConversation(
   let lastUserText = "";
   let nameSlots: NameSlots = {};
 
-  const rl = createInterface({ input: createReadStream(filePath), crlfDelay: Infinity });
   try {
-    for await (const line of rl) {
+    for await (const line of readJsonlLines(filePath)) {
       if (!line.trim()) continue;
       let entry: Record<string, unknown>;
       try {
