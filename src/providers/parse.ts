@@ -1,5 +1,4 @@
-import { createReadStream } from "fs";
-import { createInterface } from "readline";
+import { readJsonlLines } from "../jsonl-lines";
 import { getLogger } from "../logger";
 import type { ContentTier, ConversationMeta } from "../types";
 import type { ScannerProvider } from "./provider";
@@ -20,13 +19,8 @@ export async function parseMetaWithProvider(
 ): Promise<ConversationMeta | null> {
   const log = getLogger();
   const acc = provider.createEmptyAccumulator();
-  const rl = createInterface({
-    input: createReadStream(filePath),
-    crlfDelay: Infinity,
-  });
-
   try {
-    for await (const line of rl) {
+    for await (const line of readJsonlLines(filePath)) {
       if (!line.trim()) continue;
       let entry: Record<string, unknown>;
       try {

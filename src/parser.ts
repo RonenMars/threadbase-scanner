@@ -1,6 +1,5 @@
-import { createReadStream } from "fs";
 import { basename } from "path";
-import { createInterface } from "readline";
+import { readJsonlLines } from "./jsonl-lines";
 import { getLogger } from "./logger";
 import { applyTeamInfo, initialConvState, reduceConvLine } from "./persistent/conversation-reducer";
 import { finalizeMeta, initialReducerState, reduceLine } from "./persistent/metadata-reducer";
@@ -56,11 +55,8 @@ export async function parseMeta(
   // indexer uses, so a full parse and an append-then-resume produce identical
   // metadata by construction.
   const state = initialReducerState();
-  const fileStream = createReadStream(filePath);
-  const rl = createInterface({ input: fileStream, crlfDelay: Infinity });
-
   try {
-    for await (const line of rl) {
+    for await (const line of readJsonlLines(filePath)) {
       if (!line.trim()) continue;
       let entry: Record<string, unknown>;
       try {
@@ -105,11 +101,8 @@ export async function parseConversation(
   // (pages don't need it), so it stays inline here.
   const state = initialConvState();
 
-  const fileStream = createReadStream(filePath);
-  const rl = createInterface({ input: fileStream, crlfDelay: Infinity });
-
   try {
-    for await (const line of rl) {
+    for await (const line of readJsonlLines(filePath)) {
       if (!line.trim()) continue;
 
       let entry: Record<string, unknown>;
