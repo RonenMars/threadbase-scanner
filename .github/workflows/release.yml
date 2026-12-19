@@ -65,6 +65,10 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      # Install under the product .nvmrc (Node 24) so better-sqlite3 resolves its
+      # shipped prebuild. semantic-release 26 then refuses to start below 26.13
+      # (https://semantic-release.org/support/node-version/), so the CLI itself
+      # runs on Node 26. Product engines stay >=22; do not bump .nvmrc for this.
       - uses: actions/setup-node@v5
         with:
           node-version-file: .nvmrc
@@ -72,6 +76,11 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26
+          registry-url: https://registry.npmjs.org
 
       - name: Run semantic-release
         env:
