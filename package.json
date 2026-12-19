@@ -1,6 +1,6 @@
 {
   "name": "@threadbase-sh/scanner",
-  "version": "0.30.0",
+  "version": "0.30.1",
   "description": "Unified Claude Code conversation history scanner",
   "license": "MIT",
   "author": {
