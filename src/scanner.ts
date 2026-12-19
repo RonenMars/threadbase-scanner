@@ -40,6 +40,7 @@ import { getProjectsDir, loadProfiles } from "./profiles";
 import { CodexCliProvider, parseCodexConversation } from "./providers/codex-cli";
 import { CopilotProvider, parseCopilotConversation } from "./providers/copilot";
 import { CursorProvider, parseCursorConversation } from "./providers/cursor";
+import { GrokBuildProvider, parseGrokConversation } from "./providers/grok-build";
 import { parseMetaWithProvider } from "./providers/parse";
 import {
   CLAUDE_CODE_PROVIDER,
@@ -47,6 +48,8 @@ import {
   COPILOT_PROVIDER,
   CURSOR_PROVIDER,
   canonicalizeProviderList,
+  GROK_BUILD_PROVIDER,
+  isFullReparseProvider,
   providerMatches,
   type ScannerProvider,
 } from "./providers/provider";
@@ -639,24 +642,16 @@ export class ConversationScanner {
       // extend it with only the appended bytes instead of evicting it. Codex
       // and legacy-mode parses stay on their existing parsers (no resume state;
       // a refresh evicts them as before).
-      if (
-        this.persistent &&
-        meta.provider !== CODEX_CLI_PROVIDER &&
-        meta.provider !== CURSOR_PROVIDER &&
-        meta.provider !== COPILOT_PROVIDER
-      ) {
+      if (this.persistent && !isFullReparseProvider(meta.provider)) {
         const parsed = await parseConversationResumable(meta.filePath, meta.account);
         if (parsed) this.conversationLRU.set(cid, parsed);
         return parsed?.conversation ?? null;
       }
-      const conversation =
-        meta.provider === CODEX_CLI_PROVIDER
-          ? await parseCodexConversation(meta.filePath, meta.account)
-          : meta.provider === CURSOR_PROVIDER
-            ? await parseCursorConversation(meta.filePath, meta.account)
-            : meta.provider === COPILOT_PROVIDER
-              ? await parseCopilotConversation(meta.filePath, meta.account)
-              : await parseConversation(meta.filePath, meta.account);
+      const conversation = await parseIndexedConversation(
+        meta.provider,
+        meta.filePath,
+        meta.account,
+      );
       if (conversation) {
         this.conversationLRU.set(cid, { conversation });
       }
@@ -696,10 +691,7 @@ export class ConversationScanner {
       : (this.metadataCache.get(cid) ?? this.resolveSessionId(cid));
     if (!known) return null;
 
-    const isClaude =
-      known.provider !== CODEX_CLI_PROVIDER &&
-      known.provider !== CURSOR_PROVIDER &&
-      known.provider !== COPILOT_PROVIDER;
+    const isClaude = !isFullReparseProvider(known.provider);
 
     if (!this.persistent && isClaude) {
       const index = await this.pageIndexFor(known.filePath, known.account);
@@ -796,14 +788,11 @@ export class ConversationScanner {
     // parseConversation() returns nothing, which reads to the caller as a
     // conversation that does not exist.
     const provider = await this.resolveProviderForFile(filePath, null);
-    const conversation =
-      provider?.name === CODEX_CLI_PROVIDER
-        ? await parseCodexConversation(filePath, account ?? "default")
-        : provider?.name === CURSOR_PROVIDER
-          ? await parseCursorConversation(filePath, account ?? "default")
-          : provider?.name === COPILOT_PROVIDER
-            ? await parseCopilotConversation(filePath, account ?? "default")
-            : await parseConversation(filePath, account ?? "default");
+    const conversation = await parseIndexedConversation(
+      provider?.name,
+      filePath,
+      account ?? "default",
+    );
     if (!conversation) return null;
 
     const { messages } = conversation;
@@ -1237,6 +1226,12 @@ export class ConversationScanner {
         work.push({ ...f, provider });
       }
     }
+    if (enabled.includes(GROK_BUILD_PROVIDER) && (options.grokRoots?.length ?? 0) > 0) {
+      const provider = new GrokBuildProvider();
+      for (const f of await provider.discover(options.grokRoots as string[])) {
+        work.push({ ...f, provider });
+      }
+    }
     return work;
   }
 
@@ -1253,6 +1248,7 @@ export class ConversationScanner {
       return new CursorProvider();
     }
     if (previous?.provider === COPILOT_PROVIDER) return new CopilotProvider();
+    if (previous?.provider === GROK_BUILD_PROVIDER) return new GrokBuildProvider();
     if (previous?.provider) return undefined; // known Threadbase
     let sample = "";
     try {
@@ -1282,6 +1278,8 @@ export class ConversationScanner {
     }
     const cursor = new CursorProvider();
     if (cursor.canParse(filePath, sample)) return cursor;
+    const grok = new GrokBuildProvider();
+    if (grok.canParse(filePath, sample)) return grok;
     const codex = new CodexCliProvider();
     if (codex.canParse(filePath, sample)) return codex;
     const copilot = new CopilotProvider();
@@ -1379,4 +1377,16 @@ export class ConversationScanner {
     }
     return groups;
   }
+}
+
+function parseIndexedConversation(
+  provider: string | undefined,
+  filePath: string,
+  account: string,
+): Promise<Conversation | null> {
+  if (provider === CODEX_CLI_PROVIDER) return parseCodexConversation(filePath, account);
+  if (provider === CURSOR_PROVIDER) return parseCursorConversation(filePath, account);
+  if (provider === COPILOT_PROVIDER) return parseCopilotConversation(filePath, account);
+  if (provider === GROK_BUILD_PROVIDER) return parseGrokConversation(filePath, account);
+  return parseConversation(filePath, account);
 }

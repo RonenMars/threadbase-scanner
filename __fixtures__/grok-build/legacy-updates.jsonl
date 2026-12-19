@@ -1,0 +1,11 @@
+{"timestamp":"2026-06-18T17:22:00.000Z","method":"session/update","params":{"sessionId":"01a0e8b9-d43c-7510-a1e9-7989be241d80","update":{"sessionUpdate":"user_message_chunk","content":{"type":"text","text":"How do I reverse a list"}}}}
+{"timestamp":"2026-06-18T17:22:00.100Z","method":"session/update","params":{"sessionId":"01a0e8b9-d43c-7510-a1e9-7989be241d80","update":{"sessionUpdate":"user_message_chunk","content":{"type":"text","text":" in Python?"}}}}
+{"timestamp":"2026-06-18T17:22:00.200Z","method":"_x.ai/session/update","params":{"sessionId":"01a0e8b9-d43c-7510-a1e9-7989be241d80","update":{"sessionUpdate":"hook_execution","event_name":"ignored"}}}
+{"timestamp":"2026-06-18T17:22:01.000Z","method":"session/update","params":{"sessionId":"01a0e8b9-d43c-7510-a1e9-7989be241d80","update":{"sessionUpdate":"agent_thought_chunk","content":{"type":"text","text":"internal scratch"}}}}
+{"timestamp":"2026-06-18T17:22:02.000Z","method":"session/update","params":{"sessionId":"01a0e8b9-d43c-7510-a1e9-7989be241d80","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"Use "}}}}
+{"timestamp":"2026-06-18T17:22:02.050Z","method":"session/update","params":{"sessionId":"01a0e8b9-d43c-7510-a1e9-7989be241d80","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"list.reverse()."}}}}
+{"timestamp":"2026-06-18T17:22:03.000Z","method":"session/update","params":{"sessionId":"01a0e8b9-d43c-7510-a1e9-7989be241d80","update":{"sessionUpdate":"tool_call","toolCallId":"call_1","title":"Read","rawInput":{"path":"/tmp/example-project/main.py"}}}}
+{"timestamp":"2026-06-18T17:22:03.500Z","method":"session/update","params":{"sessionId":"01a0e8b9-d43c-7510-a1e9-7989be241d80","update":{"sessionUpdate":"tool_call_update","toolCallId":"call_1","status":"completed","rawOutput":{"content":"print(1)"}}}}
+{"timestamp":"2026-06-18T17:22:04.000Z","method":"session/update","params":{"sessionId":"01a0e8b9-d43c-7510-a1e9-7989be241d80","update":{"sessionUpdate":"turn_completed","stop_reason":"end_turn"}}}
+this line is truncated
+{"timestamp":"2026-06-18T17:22:05.000Z","method":"session/update","params":{"sessionId":"01a0e8b9-d43c-7510-a1e9-7989be241d80","update":{"sessionUpdate":"not_a_real_kind","foo":1}}}

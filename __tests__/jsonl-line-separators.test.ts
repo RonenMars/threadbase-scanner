@@ -9,6 +9,7 @@ import { parseConversation, parseMeta } from "../src/parser";
 import { CodexCliProvider, parseCodexConversation } from "../src/providers/codex-cli";
 import { CopilotProvider, parseCopilotConversation } from "../src/providers/copilot";
 import { CursorProvider, parseCursorConversation } from "../src/providers/cursor";
+import { GrokBuildProvider, parseGrokConversation } from "../src/providers/grok-build";
 import { parseMetaWithProvider } from "../src/providers/parse";
 import { ThreadbaseProvider } from "../src/providers/threadbase";
 import { resolveTier } from "../src/tiers";
@@ -55,6 +56,12 @@ const CASES = [
     fixture: "copilot/basic-session.jsonl",
     full: parseCopilotConversation,
     provider: new CopilotProvider(),
+  },
+  {
+    name: "grok-build",
+    fixture: "grok-build/basic-session.jsonl",
+    full: parseGrokConversation,
+    provider: new GrokBuildProvider(),
   },
 ];
 

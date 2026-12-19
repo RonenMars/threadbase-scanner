@@ -11,6 +11,7 @@ export { SearchIndexer } from "./indexer";
 export type { Logger, LoggerOptions } from "./logger";
 export { createLogger, getLogger, setLogger } from "./logger";
 export {
+  grokNameSlotsFor,
   readCodexNameSlots,
   readCopilotNameSlots,
   readCursorCliNameSlots,
@@ -43,6 +44,11 @@ export {
   parseCursorJsonlLine,
   unwrapCursorUserText,
 } from "./providers/cursor";
+export {
+  GrokBuildProvider,
+  parseGrokConversation,
+  parseGrokJsonlLine,
+} from "./providers/grok-build";
 export type {
   DiscoveredConversationFile,
   ScannerProvider,
@@ -55,6 +61,8 @@ export {
   CURSOR_PROVIDER,
   canonicalizeProviderList,
   canonicalizeProviderName,
+  GROK_BUILD_PROVIDER,
+  isFullReparseProvider,
   LEGACY_CURSOR_PROVIDER,
   providerMatches,
 } from "./providers/provider";

@@ -113,8 +113,9 @@ scanner.close()
 
 ### Scanning Codex CLI history (providers)
 
-The scanner can index local **OpenAI Codex CLI** rollout sessions and **Cursor**
-agent-transcripts (`~/.cursor/projects/<slug>/agent-transcripts/`) alongside the
+The scanner can index local **OpenAI Codex CLI** rollout sessions, **Cursor**
+agent-transcripts (`~/.cursor/projects/<slug>/agent-transcripts/`), **GitHub Copilot CLI**,
+and **Grok Build** history alongside the
 default Threadbase/Claude history, normalizing all of them into the same
 `ConversationMeta` model. Extra providers are **opt-in**: pass `providers` and
 the matching `*Roots` (no home directory is scanned by default). Cursor Composer
@@ -129,22 +130,23 @@ import { join } from 'node:path'
 const scanner = new ConversationScanner()
 
 const result = await scanner.scan({
-  providers: ['claude-code', 'codex-cli', 'cursor', 'copilot'],
+  providers: ['claude-code', 'codex-cli', 'cursor', 'copilot', 'grok-build'],
   codexRoots: [join(homedir(), '.codex/sessions')],
   cursorRoots: [join(homedir(), '.cursor/projects')],
   copilotRoots: [join(homedir(), '.copilot/session-state')],
+  grokRoots: [join(homedir(), '.grok')],
 })
 
 // Each meta carries its source provider
 for (const c of result.conversations) {
-  console.log(c.provider) // 'claude-code' | 'codex-cli' | 'cursor' | 'copilot'
+  console.log(c.provider) // 'claude-code' | 'codex-cli' | 'cursor' | 'copilot' | 'grok-build'
 }
 
 // Search across all, or filter to one provider
 const cursorHits = await scanner.search('refactor', { provider: 'cursor' })
 ```
 
-`codexRoots` / `cursorRoots` entries must be absolute paths — expand `~` before
+`codexRoots` / `cursorRoots` / `copilotRoots` / `grokRoots` entries must be absolute paths — expand `~` before
 passing them (e.g. ``join(homedir(), '.cursor/projects')``). Codex and Cursor
 metas also set `kind` (`'conversation'` | `'task'`) and `externalSessionId`
 when available.
@@ -165,6 +167,25 @@ tool calls (`assistant.message`). A Copilot `sessionId` is the id in
 `session.start`, which is also the directory name. Tool results, reasoning and
 the `session-store.db` SQLite index are not read, and Copilot Chat in VS Code is
 a different store that is not indexed.
+
+**Grok Build** (wire name **`grok-build`**, product label Grok Build, terminal binary `grok`).
+Pass `GROK_HOME` (default `~/.grok`) as `grokRoots`.
+Verified against `grok 2.0.25 (unified)`:
+
+- **2.x** keeps the display transcript at `agent-host/projects/<slug>/agent-transcripts/<id>/<id>.jsonl` in Cursor's `{ role, message }` envelope.
+  Titles and workspace paths come from `agent-host/sessions/<id>/meta.json`.
+  `session.sqlite` is opaque and is not read.
+- **1.x leftovers** under `sessions/<encoded-cwd>/<id>/updates.jsonl` (ACP `session/update` chunks) are indexed when no 2.x transcript exists for that session id.
+  Sibling `chat_history.jsonl` is raw model context and is never a second conversation.
+
+Do not point `cursorRoots` at `~/.grok` or `grokRoots` at `~/.cursor/projects`.
+Files under `agent-host/` stay `grok-build`; files under Cursor project trees stay `cursor`.
+The selected model never changes provider identity.
+`scanner.watch()` still only watches Claude project dirs; Grok (like Codex/Cursor/Copilot) is picked up by `scan()` / `refreshFile()` / the periodic rescan the host already runs.
+
+Supported: Grok Build 2.x unified CLI (`grok --version` prints `[unified]`).
+Legacy 1.x `updates.jsonl` is best-effort from leftover dirs on this machine.
+A PATH `grok` 1.0.1 npm CLI is a different product and is not this provider.
 
 #### Resolving an id to its transcript file
 

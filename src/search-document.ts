@@ -1,6 +1,7 @@
 import { extractThinking } from "./parser";
 import { looksLikeCopilotEvent, parseCopilotJsonlLine } from "./providers/copilot";
 import { looksLikeCursorChatEntry, unwrapCursorUserText } from "./providers/cursor";
+import { looksLikeGrokAcpEntry } from "./providers/grok-build";
 import { cleanSystemTags } from "./tags";
 
 // The derived search corpus: one document per conversation, split into three
@@ -132,7 +133,44 @@ export function extractSearchDelta(entry: Record<string, unknown>): SearchDocume
   if (looksLikeCopilotEvent(entry)) {
     return extractCopilotDelta(entry);
   }
+  if (looksLikeGrokAcpEntry(entry)) {
+    return extractGrokAcpDelta(entry);
+  }
   return extractClaudeDelta(entry);
+}
+
+function extractGrokAcpDelta(entry: Record<string, unknown>): SearchDocumentDelta {
+  const params = entry.params;
+  const update =
+    params && typeof params === "object" && !Array.isArray(params)
+      ? (params as { update?: Record<string, unknown> }).update
+      : undefined;
+  if (!update) return emptySearchDocument();
+  const kind = update.sessionUpdate;
+  if (kind === "user_message_chunk" || kind === "agent_message_chunk") {
+    const content = update.content;
+    const text =
+      typeof content === "string"
+        ? content
+        : content && typeof content === "object" && !Array.isArray(content)
+          ? String((content as { text?: unknown }).text ?? "")
+          : "";
+    return { text, thinking: "", tools: "" };
+  }
+  if (kind === "tool_call")
+    return { text: "", thinking: "", tools: capToolPayload(update.rawInput) };
+  if (kind === "tool_call_update") {
+    return { text: "", thinking: "", tools: capToolPayload(update.rawOutput ?? update.content) };
+  }
+  if (kind === "agent_thought_chunk") {
+    const content = update.content;
+    const thinking =
+      content && typeof content === "object" && !Array.isArray(content)
+        ? String((content as { text?: unknown }).text ?? "")
+        : "";
+    return { text: "", thinking, tools: "" };
+  }
+  return emptySearchDocument();
 }
 
 // Copilot's message text, tool-call arguments and tool output. Reuses the

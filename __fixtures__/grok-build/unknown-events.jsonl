@@ -1,0 +1,4 @@
+{"role":"user","message":{"content":[{"type":"text","text":"<timestamp>Monday, Jun 18, 2026, 5:22 PM (UTC+0)</timestamp>\n<user_query>\nDoes this still parse?\n</user_query>"}]}}
+this is not json
+{"type":"turn_ended","status":"error"}
+{"role":"assistant","message":{"content":[{"type":"text","text":"Unknown records were ignored safely."}]}}

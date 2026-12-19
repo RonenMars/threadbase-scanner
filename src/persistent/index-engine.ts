@@ -7,6 +7,7 @@ import { getProjectsDir } from "../profiles";
 import { CodexCliProvider, parseCodexConversation } from "../providers/codex-cli";
 import { CopilotProvider, parseCopilotConversation } from "../providers/copilot";
 import { CursorProvider, parseCursorConversation } from "../providers/cursor";
+import { GrokBuildProvider, parseGrokConversation } from "../providers/grok-build";
 import { parseMetaWithProvider } from "../providers/parse";
 import {
   CLAUDE_CODE_PROVIDER,
@@ -14,6 +15,8 @@ import {
   COPILOT_PROVIDER,
   CURSOR_PROVIDER,
   canonicalizeProviderList,
+  GROK_BUILD_PROVIDER,
+  isFullReparseProvider,
   type ScannerProvider,
 } from "../providers/provider";
 import { appendSearchDelta, emptySearchDocument, extractSearchDelta } from "../search-document";
@@ -148,6 +151,12 @@ export class PersistentEngine {
         discovered.push({ ...f, provider: copilot });
       }
     }
+    const grok = new GrokBuildProvider();
+    if (enabled.includes(GROK_BUILD_PROVIDER) && (options.grokRoots?.length ?? 0) > 0) {
+      for (const f of await grok.discover(options.grokRoots as string[])) {
+        discovered.push({ ...f, provider: grok });
+      }
+    }
     let scanned = 0;
 
     const gitBranchMemo = new Map<string, string | null>();
@@ -207,6 +216,9 @@ export class PersistentEngine {
     }
     if (enabled.includes(COPILOT_PROVIDER) && (options.copilotRoots?.length ?? 0) > 0) {
       coveredAccounts.add("copilot");
+    }
+    if (enabled.includes(GROK_BUILD_PROVIDER) && (options.grokRoots?.length ?? 0) > 0) {
+      coveredAccounts.add(GROK_BUILD_PROVIDER);
     }
     // Canonical form on both sides: the stored paths are canonical, and a
     // discovery source that emits native separators would otherwise leave every
@@ -532,17 +544,15 @@ export class PersistentEngine {
     // parse the whole conversation and slice the window.
     // ponytail: O(file) per page for these providers; a resumable Codex fold
     // (see indexFile) is the upgrade path if their files grow large.
-    if (
-      meta.provider === CODEX_CLI_PROVIDER ||
-      meta.provider === CURSOR_PROVIDER ||
-      meta.provider === COPILOT_PROVIDER
-    ) {
+    if (isFullReparseProvider(meta.provider)) {
       const conversation =
         meta.provider === CODEX_CLI_PROVIDER
           ? await parseCodexConversation(filePath, meta.account)
           : meta.provider === CURSOR_PROVIDER
             ? await parseCursorConversation(filePath, meta.account)
-            : await parseCopilotConversation(filePath, meta.account);
+            : meta.provider === GROK_BUILD_PROVIDER
+              ? await parseGrokConversation(filePath, meta.account)
+              : await parseCopilotConversation(filePath, meta.account);
       if (!conversation) return null;
       return pageOfConversation(conversation, options);
     }
