@@ -30,7 +30,7 @@ Worktrees are siblings: `git worktree add ../tb-scanner-worktrees/<slug> -b feat
 | On-disk shape | Examples | Do |
 |---|---|---|
 | Append-only JSONL / stable JSON files | Gemini CLI, Cursor **agent-transcripts**, Aider dumps, Amp threads | Codex template (`discover` files, full reparse). |
-| One directory per session | Grok CLI | `discover` dirs; `ConversationMeta.id` = canonical session path. |
+| One directory per session | Grok Build 1.x leftovers | Discover the authoritative file (`updates.jsonl`); `ConversationMeta.id` = that path. |
 | SQLite (or JSON + SQLite) | OpenCode, Goose, Copilot Chronicle | Same `ScannerProvider` contract, **not** a byte-cursor fold. Read-only / copy-on-read if the IDE locks the DB. Prefer one store when dual layouts exist (OpenCode SQLite over legacy JSON). |
 | VS Code `state.vscdb` / protobuf | Cursor Composer, Antigravity `.pb` | **Do not** pretend this is JSONL. Stop and say it needs a store/protobuf variant (feasibility Phase 3). Skip v1 unless the user insists. |
 | No local transcript | Some CLIs only keep RAM/remote | History-only is impossible; live PTY can still ship in the streamer. |
@@ -77,6 +77,8 @@ Streamer: bump `@threadbase-sh/scanner`, pass `providers` + `*Roots` from `Scann
 README must list the new opt-in roots.
 
 Worked example: `cursor` — `src/providers/cursor.ts`, `cursorRoots`, fixtures under `__fixtures__/cursor/`. Wire name matches streamer/mobile (`cursor-cli` is a legacy alias). Composer `state.vscdb` is out of scope. Cursor copies of Claude/Codex set `isImportedFromClaude` / `isImportedFromCodex` (schema v8); `isImportedFromCursor` is reserved for the other providers.
+
+Worked example: `grok-build` — `src/providers/grok-build.ts`, `grokRoots` (`GROK_HOME` / `~/.grok`). 2.x reuses the Cursor envelope parser for `agent-host/.../agent-transcripts` JSONL; leftover 1.x ACP `updates.jsonl` is a stateful fold. Not `grok-cli`.
 
 ## Out of scope
 

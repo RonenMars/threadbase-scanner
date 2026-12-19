@@ -71,6 +71,7 @@ export class CursorProvider implements ScannerProvider<CursorAccumulator> {
         continue;
       }
       for (const filePath of paths) {
+        if (/[\\/]agent-host[\\/]/.test(filePath)) continue;
         try {
           const s = await stat(filePath);
           if (s.size > 0) results.push({ filePath: canonicalPath(filePath), account: "cursor" });
@@ -83,6 +84,9 @@ export class CursorProvider implements ScannerProvider<CursorAccumulator> {
   }
 
   canParse(filePath: string, sample: string): boolean {
+    // Grok Build 2.x uses the same envelope under $GROK_HOME/agent-host/.
+    // Keep Cursor ownership on ~/.cursor trees; do not guess from the model.
+    if (/[\\/]agent-host[\\/]/.test(filePath)) return false;
     const underTranscripts = /[\\/]agent-transcripts[\\/]/.test(filePath);
     for (const line of sample.split("\n")) {
       if (!line.trim()) continue;

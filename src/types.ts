@@ -41,7 +41,7 @@ export interface MessageSnapshot {
   timestamp: string;
 }
 
-export type ProviderName = "claude-code" | "codex-cli" | "cursor" | "copilot";
+export type ProviderName = "claude-code" | "codex-cli" | "cursor" | "copilot" | "grok-build";
 
 export interface ConversationMeta {
   id: string;
@@ -123,7 +123,8 @@ export interface ScanOptions {
   profiles?: Profile[];
   // Providers to scan. Defaults to ["claude-code"]. Including "codex-cli"
   // requires codexRoots; including "cursor" requires cursorRoots; including
-  // "copilot" requires copilotRoots. None glob $HOME by default. The live-PTY alias "cursor-cli" is accepted and
+  // "copilot" requires copilotRoots; including "grok-build" requires grokRoots.
+  // None glob $HOME by default. The live-PTY alias "cursor-cli" is accepted and
   // stored as "cursor".
   providers?: Array<ProviderName | "cursor-cli">;
   // Absolute roots to discover Codex CLI history under (e.g. ~/.codex/sessions).
@@ -139,6 +140,10 @@ export interface ScanOptions {
   // Absolute roots to discover GitHub Copilot CLI sessions under
   // (e.g. ~/.copilot/session-state). session-store.db is not read.
   copilotRoots?: string[];
+  // Absolute roots to discover Grok Build history under (typically GROK_HOME,
+  // default ~/.grok). 2.x transcripts live in agent-host/projects; leftover 1.x
+  // sessions live in sessions/<cwd>/<id>/updates.jsonl. No home-wide default.
+  grokRoots?: string[];
   tier?: string;
   tiers?: Record<string, ContentTier>;
   include?: Include;

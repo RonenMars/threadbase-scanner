@@ -1,0 +1,2 @@
+{"role":"user","message":{"content":[{"type":"text","text":"<timestamp>Monday, Jun 18, 2026, 5:30 PM (UTC+0)</timestamp>\n<user_query>\nSearch the tests for fixtures.\n</user_query>"}]}}
+{"role":"assistant","message":{"content":[{"type":"text","text":"Found the grok-build fixture directory."}]}}

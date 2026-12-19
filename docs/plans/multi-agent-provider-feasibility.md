@@ -61,7 +61,7 @@ Difficulty scale for a Codex-shaped provider (discover + meta fold + full parse 
 | Agent | Local store (typical) | Format | Scan? | Difficulty | Notes |
 |---|---|---|---|---|---|
 | **Gemini CLI** | `~/.gemini/tmp/<project_hash>/chats/session-*.jsonl` (+ legacy `.json`) | Append-only JSONL (metadata line + messages) | Yes | Easy | Closest to Codex/Claude. Env override: `GEMINI_DIR`. |
-| **Grok CLI** | `~/.grok/sessions/<cwd-encoded>/<sessionId>/` | Dir per session: `summary.json` + `updates.jsonl` / `chat_history.jsonl` | Yes | Easy–Medium | Authoritative transcript is `updates.jsonl` (ACP stream). `GROK_HOME` override. Discovery is directory-based, not single-file — map one session dir → one `ConversationMeta` (`id` = canonical session path). |
+| **Grok Build** (`grok-build`) | `$GROK_HOME` (default `~/.grok`): 2.x `agent-host/projects/<slug>/agent-transcripts/<id>/<id>.jsonl` + `agent-host/sessions/<id>/meta.json`; leftover 1.x `sessions/<cwd-encoded>/<id>/updates.jsonl` | 2.x Cursor-envelope JSONL; 1.x ACP JSONL | Yes | Easy–Medium | Wire name **`grok-build`** (not `grok-cli`). Binary `grok` (`2.0.x [unified]`). Prefer the 2.x transcript when both layouts exist for one id. Do not index `chat_history.jsonl` or `session.sqlite`. Path `/agent-host/` is Grok, not Cursor. |
 | **Amp** | `~/.local/share/amp/threads/T-{uuid}.json` | Whole-file JSON rewrite (`messages[]`, usage ledger) | Yes | Easy | No append-only Δ; always full reparse (same as Codex path). Prefer threads over `history.jsonl` (prompts only). |
 | **Copilot CLI** | `~/.copilot/session-state/<id>/events.jsonl` + `session-store.db` | JSONL events (+ Chronicle SQLite index) | Yes | Medium | Prefer `events.jsonl` for full transcript; Chronicle is a subset for listing. `COPILOT_HOME` override. Wire name **`copilot`**. Implemented in `src/providers/copilot.ts`. |
 | **Cursor Agent transcripts** | `~/.cursor/projects/<slug>/agent-transcripts/<runId>/<runId>.jsonl` | JSONL | Yes | Easy–Medium | Wire name **`cursor`** (not `cursor-agent`; `cursor-cli` is a legacy alias). Distinct from Composer chat. Implemented in `src/providers/cursor.ts`. |
@@ -124,7 +124,7 @@ Ship one provider at a time, Codex template, persistent + in-memory tests:
 
 1. **Gemini CLI** (`gemini-cli`). Tracked in [#137](https://github.com/RonenMars/threadbase-scanner/issues/137).
 2. **Cursor agent-transcripts** (`cursor`) — not Composer. Shipped: `src/providers/cursor.ts`. Wire name matches streamer/mobile (`cursor-cli` alias).
-3. **Grok CLI** (`grok-cli`) — session-dir discovery. Tracked in [#138](https://github.com/RonenMars/threadbase-scanner/issues/138).
+3. **Grok Build** (`grok-build`) — 2.x agent-host transcripts + leftover 1.x `updates.jsonl`. Tracked in [#138](https://github.com/RonenMars/threadbase-scanner/issues/138).
 4. **Amp** (`amp`). Tracked in [#139](https://github.com/RonenMars/threadbase-scanner/issues/139).
 5. **Copilot CLI** (`copilot`) — `events.jsonl` (shipped)
 

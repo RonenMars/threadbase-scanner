@@ -282,6 +282,96 @@ export function copilotNameSlotsFor(eventsPath: string): NameSlots {
   return readCopilotTitleSlots(dirname(eventsPath));
 }
 
+export interface GrokSidecar {
+  title?: string;
+  projectPath?: string;
+  model?: string | null;
+  timestamp?: string;
+}
+
+function grokHomeFrom(filePath: string): string | null {
+  return findUp(
+    dirname(filePath),
+    (d) =>
+      basename(d) === "agent-host" ||
+      (basename(d) === "sessions" && existsSync(join(dirname(d), "agent-host"))) ||
+      (existsSync(join(d, "agent-host")) && existsSync(join(d, "sessions"))),
+    8,
+  );
+}
+
+function grokRoot(filePath: string): string | null {
+  const found = grokHomeFrom(filePath);
+  if (!found) return null;
+  if (basename(found) === "agent-host") return dirname(found);
+  if (basename(found) === "sessions") return dirname(found);
+  return found;
+}
+
+function msToIso(value: unknown): string {
+  if (typeof value !== "number" || !Number.isFinite(value)) return "";
+  return new Date(value).toISOString();
+}
+
+function readGrokAgentHostSidecar(root: string, id: string): GrokSidecar {
+  const dir = join(root, "agent-host", "sessions", id);
+  const meta = readJson(join(dir, "meta.json")) as
+    | {
+        title?: unknown;
+        workspacePaths?: unknown;
+        updatedAtMs?: unknown;
+        createdAtMs?: unknown;
+      }
+    | undefined;
+  let model: string | null = null;
+  try {
+    const raw = readFileSync(join(dir, "grok-session-model"), "utf8").trim();
+    if (raw) model = raw;
+  } catch {}
+  const paths = Array.isArray(meta?.workspacePaths) ? meta.workspacePaths : [];
+  const projectPath = typeof paths[0] === "string" ? paths[0] : undefined;
+  const title = typeof meta?.title === "string" ? meta.title : undefined;
+  const timestamp = msToIso(meta?.updatedAtMs) || msToIso(meta?.createdAtMs);
+  return { title, projectPath, model, timestamp: timestamp || undefined };
+}
+
+function readGrokLegacySidecar(filePath: string): GrokSidecar {
+  const summary = readJson(join(dirname(filePath), "summary.json")) as
+    | {
+        generated_title?: unknown;
+        session_summary?: unknown;
+        current_model_id?: unknown;
+        git_root_dir?: unknown;
+        updated_at?: unknown;
+        created_at?: unknown;
+      }
+    | undefined;
+  const title =
+    (typeof summary?.generated_title === "string" && summary.generated_title) ||
+    (typeof summary?.session_summary === "string" ? summary.session_summary : undefined);
+  const projectPath = typeof summary?.git_root_dir === "string" ? summary.git_root_dir : undefined;
+  const model = typeof summary?.current_model_id === "string" ? summary.current_model_id : null;
+  const timestamp =
+    (typeof summary?.updated_at === "string" && summary.updated_at) ||
+    (typeof summary?.created_at === "string" ? summary.created_at : undefined);
+  return { title, projectPath, model, timestamp };
+}
+
+export function readGrokSidecar(filePath: string, id: string): GrokSidecar {
+  const root = grokRoot(filePath);
+  if (root) {
+    const host = readGrokAgentHostSidecar(root, id);
+    if (host.title || host.projectPath || host.model || host.timestamp) return host;
+  }
+  if (/[\\/]updates\.jsonl$/i.test(filePath)) return readGrokLegacySidecar(filePath);
+  return {};
+}
+
+export function grokNameSlotsFor(filePath: string, id: string): NameSlots {
+  const sidecar = readGrokSidecar(filePath, id);
+  return slotsFrom("grok-build", [["toolTitle", sidecar.title]]);
+}
+
 // What the side stores say about one provider transcript right now. The engine
 // keeps the JSON of this beside the file's cursor, so a rename that changes no
 // transcript byte still shows up as a difference and triggers a reparse.
@@ -297,6 +387,8 @@ export function nameStoreSlotsFor(
       return cursorNameSlotsFor(filePath, basename(filePath, ".jsonl"));
     case "copilot":
       return copilotNameSlotsFor(filePath);
+    case "grok-build":
+      return grokNameSlotsFor(filePath, sessionId);
     default:
       return {};
   }
