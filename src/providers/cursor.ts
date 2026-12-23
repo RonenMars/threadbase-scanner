@@ -314,7 +314,17 @@ function cursorMessageUuid(line: string, role: MessageSender, index: number | un
   return index === undefined ? `cursor-${role}-${hash}` : `cursor-${role}-${index}-${hash}`;
 }
 
+// Cursor records why a turn failed (out of usage, rate limited) only on its
+// turn_ended marker, so that marker is the one place a failure reaches the chat.
+function cursorTurnErrorText(entry: Record<string, unknown>): string | null {
+  if (entry.type !== "turn_ended" || entry.status !== "error") return null;
+  const error = typeof entry.error === "string" ? entry.error.trim() : "";
+  return error ? `Error: ${error}` : null;
+}
+
 function cursorEntryToMessage(entry: Record<string, unknown>): ConversationMessage | null {
+  const turnError = cursorTurnErrorText(entry);
+  if (turnError) return { role: "assistant", text: turnError, timestamp: "" };
   if (looksLikeCursorChatEntry(entry)) {
     const role = entry.role as MessageSender;
     const message = entry.message as { content?: unknown } | undefined;
@@ -413,6 +423,12 @@ export function reduceCursorEntry(
   const content = message?.content ?? entry.content;
   const textHint = extractCursorText(content);
   noteImportProvenance(acc, entry, textHint);
+
+  const turnError = cursorTurnErrorText(entry);
+  if (turnError) {
+    foldCursorMessage(acc, "assistant", turnError, "", tier);
+    return;
+  }
 
   if (looksLikeCursorChatEntry(entry)) {
     collectCursorToolNames(content, acc.toolNames);
