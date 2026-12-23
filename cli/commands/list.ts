@@ -2,10 +2,10 @@ import type { Command } from "commander";
 import { loadProfiles } from "../../src/profiles";
 import { ConversationScanner } from "../../src/scanner";
 import type { ConversationMeta, Include, SortOrder } from "../../src/types";
+import { addProviderOptions, providerScanOptions } from "../provider-options";
 
 export function registerListCommand(program: Command): void {
-  program
-    .command("list")
+  addProviderOptions(program.command("list"))
     .description("List conversations")
     .option("-l, --limit <n>", "Max results", "20")
     .option("--offset <n>", "Skip N results", "0")
@@ -22,6 +22,7 @@ export function registerListCommand(program: Command): void {
         const scanner = new ConversationScanner();
         const result = await scanner.scan({
           profiles,
+          ...providerScanOptions(opts),
           limit: parseInt(opts.limit, 10),
           offset: parseInt(opts.offset, 10),
           sort: opts.sort as SortOrder,

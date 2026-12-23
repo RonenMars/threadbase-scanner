@@ -2,10 +2,10 @@ import type { Command } from "commander";
 import { loadProfiles } from "../../src/profiles";
 import { ConversationScanner } from "../../src/scanner";
 import type { SortOrder } from "../../src/types";
+import { addProviderOptions, providerScanOptions } from "../provider-options";
 
 export function registerSearchCommand(program: Command): void {
-  program
-    .command("search <query>")
+  addProviderOptions(program.command("search <query>"))
     .description("Search conversations")
     .option("-l, --limit <n>", "Max results", "20")
     .option("--offset <n>", "Skip N results", "0")
@@ -21,6 +21,7 @@ export function registerSearchCommand(program: Command): void {
         const scanner = new ConversationScanner();
         const results = await scanner.search(query, {
           profiles,
+          ...providerScanOptions(opts),
           limit: parseInt(opts.limit, 10),
           offset: parseInt(opts.offset, 10),
           sort: opts.sort as SortOrder,

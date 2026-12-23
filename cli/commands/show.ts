@@ -1,17 +1,17 @@
 import type { Command } from "commander";
 import { loadProfiles } from "../../src/profiles";
 import { ConversationScanner } from "../../src/scanner";
+import { addProviderOptions, providerScanOptions } from "../provider-options";
 
 export function registerShowCommand(program: Command): void {
-  program
-    .command("show <session-id>")
+  addProviderOptions(program.command("show <session-id>"))
     .description("Show a full conversation")
     .option("--json", "JSON output", false)
     .action(async (sessionIdPrefix: string, opts) => {
       try {
         const profiles = await loadProfiles("~/.config/threadbase-scanner");
         const scanner = new ConversationScanner();
-        await scanner.scan({ profiles });
+        await scanner.scan({ profiles, ...providerScanOptions(opts) });
 
         const cache = scanner.getMetadataCache();
         const matches = Array.from(cache.values()).filter((m) =>
