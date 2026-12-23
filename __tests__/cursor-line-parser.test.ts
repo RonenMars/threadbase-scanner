@@ -94,3 +94,27 @@ describe("parseCursorJsonlLine uuid", () => {
     expect(parseCursorJsonlLine(codex, 0)?.uuid).toBe("msg_1");
   });
 });
+
+// Cursor writes a failed turn's reason (out of usage, rate limit) only on its
+// turn_ended marker; the chat had no other way to show it.
+describe("parseCursorJsonlLine turn_ended", () => {
+  const error =
+    "Increase limits for faster responses You're out of usage. Switch to Auto, or increase your limit to continue.";
+
+  it("renders a failed turn's error as an assistant message", () => {
+    const msg = parseCursorJsonlLine(line({ type: "turn_ended", status: "error", error }), 3);
+    expect(msg).toMatchObject({ role: "assistant", text: `Error: ${error}` });
+    expect(msg?.uuid).toMatch(/^cursor-assistant-3-/);
+  });
+
+  it("drops a successful turn_ended and an error marker with no text", () => {
+    expect(parseCursorJsonlLine(line({ type: "turn_ended", status: "success" }))).toBeNull();
+    expect(
+      parseCursorJsonlLine(line({ type: "turn_ended", status: "success", error: "stale" })),
+    ).toBeNull();
+    expect(parseCursorJsonlLine(line({ type: "turn_ended", status: "error" }))).toBeNull();
+    expect(
+      parseCursorJsonlLine(line({ type: "turn_ended", status: "error", error: "  " })),
+    ).toBeNull();
+  });
+});

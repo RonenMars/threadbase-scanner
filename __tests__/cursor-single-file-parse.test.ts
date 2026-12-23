@@ -87,6 +87,22 @@ describe("provider resolution on the Cursor single-file paths", () => {
       expect((await scanner.getConversation("sess-basic-0001"))?.messages).toHaveLength(5);
     });
 
+    it("counts a failed turn's error as the last assistant message", async () => {
+      await scanner.scan({ profiles: [], providers: ["cursor"], cursorRoots: [dir] });
+      const error = "You're out of usage. Switch to Auto, or increase your limit to continue.";
+      appendFileSync(
+        cursorFile,
+        `${JSON.stringify({ type: "turn_ended", status: "error", error })}\n`,
+      );
+      const meta = await scanner.refreshFile(cursorFile);
+
+      expect(meta?.messageCount).toBe(5);
+      expect(meta?.lastMessageSender).toBe("assistant");
+      const messages = (await scanner.getConversation("sess-basic-0001"))?.messages;
+      expect(messages).toHaveLength(5);
+      expect(messages?.[4]).toMatchObject({ role: "assistant", text: `Error: ${error}` });
+    });
+
     it("still drops a Cursor transcript that was deleted", async () => {
       await scanner.scan({ profiles: [], providers: ["cursor"], cursorRoots: [dir] });
       expect(await scanner.getConversation("sess-basic-0001")).not.toBeNull();
