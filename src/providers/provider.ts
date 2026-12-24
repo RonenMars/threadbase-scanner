@@ -24,6 +24,11 @@ export interface ScannerProvider<Acc = unknown> {
   // throw on an unknown entry shape — ignore what it doesn't understand.
   reduceEntry(acc: Acc, entry: Record<string, unknown>, tier: ContentTier): void;
 
+  // Optional: the entries the search document is built from, read after the last
+  // line. For a log that rewrites or drops earlier records (Gemini CLI), so the
+  // index holds what survived instead of every line ever written.
+  searchEntries?(acc: Acc): Iterable<Record<string, unknown>>;
+
   // Build the ConversationMeta from the accumulator, or null if no messages.
   finalize(acc: Acc, filePath: string, account: string, tier: ContentTier): ConversationMeta | null;
 }

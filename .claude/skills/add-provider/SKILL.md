@@ -29,7 +29,8 @@ Worktrees are siblings: `git worktree add ../tb-scanner-worktrees/<slug> -b feat
 
 | On-disk shape | Examples | Do |
 |---|---|---|
-| Append-only JSONL / stable JSON files | Gemini CLI, Cursor **agent-transcripts**, Aider dumps, Amp threads | Codex template (`discover` files, full reparse). |
+| Append-only JSONL / stable JSON files | Cursor **agent-transcripts**, Aider dumps, Amp threads | Codex template (`discover` files, full reparse). |
+| JSONL log that rewrites or drops earlier records (`$set`, `$patch`, `$rewindTo`) | Gemini CLI | Replay into a record map, then full reparse. Implement `searchEntries` so search indexes the surviving records, not every line (`gemini-cli.ts`). |
 | One directory per session | Grok Build 1.x leftovers | Discover the authoritative file (`updates.jsonl`); `ConversationMeta.id` = that path. |
 | SQLite (or JSON + SQLite) | OpenCode, Goose, Copilot Chronicle | Same `ScannerProvider` contract, **not** a byte-cursor fold. Read-only / copy-on-read if the IDE locks the DB. Prefer one store when dual layouts exist (OpenCode SQLite over legacy JSON). |
 | VS Code `state.vscdb` / protobuf | Cursor Composer, Antigravity `.pb` | **Do not** pretend this is JSONL. Stop and say it needs a store/protobuf variant (feasibility Phase 3). Skip v1 unless the user insists. |
