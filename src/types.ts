@@ -41,7 +41,13 @@ export interface MessageSnapshot {
   timestamp: string;
 }
 
-export type ProviderName = "claude-code" | "codex-cli" | "cursor" | "copilot" | "grok-build";
+export type ProviderName =
+  | "claude-code"
+  | "codex-cli"
+  | "cursor"
+  | "copilot"
+  | "grok-build"
+  | "gemini-cli";
 
 export interface ConversationMeta {
   id: string;
@@ -123,8 +129,8 @@ export interface ScanOptions {
   profiles?: Profile[];
   // Providers to scan. Defaults to ["claude-code"]. Including "codex-cli"
   // requires codexRoots; including "cursor" requires cursorRoots; including
-  // "copilot" requires copilotRoots; including "grok-build" requires grokRoots.
-  // None glob $HOME by default. The live-PTY alias "cursor-cli" is accepted and
+  // "copilot" requires copilotRoots; including "grok-build" requires grokRoots;
+  // including "gemini-cli" requires geminiRoots. None glob $HOME by default. The live-PTY alias "cursor-cli" is accepted and
   // stored as "cursor".
   providers?: Array<ProviderName | "cursor-cli">;
   // Absolute roots to discover Codex CLI history under (e.g. ~/.codex/sessions).
@@ -144,6 +150,9 @@ export interface ScanOptions {
   // default ~/.grok). 2.x transcripts live in agent-host/projects; leftover 1.x
   // sessions live in sessions/<cwd>/<id>/updates.jsonl. No home-wide default.
   grokRoots?: string[];
+  // Absolute roots to discover Gemini CLI sessions under: GEMINI_DIR (default
+  // ~/.gemini) or its tmp/ directory. Reads tmp/<project>/chats/*.jsonl.
+  geminiRoots?: string[];
   tier?: string;
   tiers?: Record<string, ContentTier>;
   include?: Include;

@@ -45,6 +45,10 @@ export {
   unwrapCursorUserText,
 } from "./providers/cursor";
 export {
+  GeminiCliProvider,
+  parseGeminiConversation,
+} from "./providers/gemini-cli";
+export {
   GrokBuildProvider,
   parseGrokConversation,
   parseGrokJsonlLine,
@@ -61,6 +65,7 @@ export {
   CURSOR_PROVIDER,
   canonicalizeProviderList,
   canonicalizeProviderName,
+  GEMINI_CLI_PROVIDER,
   GROK_BUILD_PROVIDER,
   isFullReparseProvider,
   LEGACY_CURSOR_PROVIDER,

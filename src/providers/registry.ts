@@ -2,18 +2,25 @@ import type { Conversation, ScanOptions } from "../types";
 import { CodexCliProvider, parseCodexConversation } from "./codex-cli";
 import { CopilotProvider, parseCopilotConversation } from "./copilot";
 import { CursorProvider, parseCursorConversation } from "./cursor";
+import { GeminiCliProvider, parseGeminiConversation } from "./gemini-cli";
 import { GrokBuildProvider, parseGrokConversation } from "./grok-build";
 import {
   CODEX_CLI_PROVIDER,
   COPILOT_PROVIDER,
   CURSOR_PROVIDER,
   canonicalizeProviderName,
+  GEMINI_CLI_PROVIDER,
   GROK_BUILD_PROVIDER,
   type ScannerProvider,
   type ScannerProviderName,
 } from "./provider";
 
-export type ProviderRootsKey = "codexRoots" | "cursorRoots" | "copilotRoots" | "grokRoots";
+export type ProviderRootsKey =
+  | "codexRoots"
+  | "cursorRoots"
+  | "copilotRoots"
+  | "grokRoots"
+  | "geminiRoots";
 
 // An opt-in provider: scanned only when named in `providers` and given roots.
 // Claude/Threadbase is not here: it is the default and discovers from profiles.
@@ -58,6 +65,13 @@ export const OPT_IN_PROVIDERS: readonly OptInProvider[] = [
     account: "copilot",
     create: () => new CopilotProvider(),
     parseConversation: parseCopilotConversation,
+  },
+  {
+    name: GEMINI_CLI_PROVIDER,
+    rootsKey: "geminiRoots",
+    account: "gemini",
+    create: () => new GeminiCliProvider(),
+    parseConversation: parseGeminiConversation,
   },
 ];
 

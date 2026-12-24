@@ -1,6 +1,7 @@
 import { extractThinking } from "./parser";
 import { looksLikeCopilotEvent, parseCopilotJsonlLine } from "./providers/copilot";
 import { looksLikeCursorChatEntry, unwrapCursorUserText } from "./providers/cursor";
+import { geminiRecordToMessages, looksLikeGeminiRecord } from "./providers/gemini-cli";
 import { looksLikeGrokAcpEntry } from "./providers/grok-build";
 import { cleanSystemTags } from "./tags";
 
@@ -127,6 +128,9 @@ export function extractSearchDelta(entry: Record<string, unknown>): SearchDocume
   if (entry.type === "response_item" || entry.type === "session_meta") {
     return extractCodexDelta(entry);
   }
+  if (looksLikeGeminiRecord(entry)) {
+    return extractGeminiDelta(entry);
+  }
   if (looksLikeCursorChatEntry(entry)) {
     return extractCursorDelta(entry);
   }
@@ -189,6 +193,34 @@ function extractCopilotDelta(entry: Record<string, unknown>): SearchDocumentDelt
     .filter(Boolean)
     .join(SEP);
   return { text: message.text, thinking: "", tools };
+}
+
+// Gemini CLI's text, thoughts, tool arguments and tool output, through the
+// provider's own record mapping.
+// ponytail: per-line, so a reply rewritten as its tools complete is indexed once
+// per rewrite and text a $rewindTo dropped stays searchable. Index from the
+// replayed records in finalize if duplicate hits matter.
+function extractGeminiDelta(entry: Record<string, unknown>): SearchDocumentDelta {
+  const messages = geminiRecordToMessages(entry);
+  const thinking = (Array.isArray(entry.thoughts) ? entry.thoughts : [])
+    .map((t) => {
+      const thought = t as { subject?: unknown; description?: unknown };
+      return [thought.subject, thought.description].filter((s) => typeof s === "string").join(": ");
+    })
+    .filter(Boolean)
+    .join(SEP);
+  const tools = messages
+    .flatMap((m) => [
+      ...(m.metadata?.toolUseBlocks ?? []).map((block) => capToolPayload(block.input)),
+      ...(m.metadata?.toolResults ?? []).map((block) => capToolPayload(block.content.output)),
+    ])
+    .filter(Boolean)
+    .join(SEP);
+  const text = messages
+    .map((m) => m.text)
+    .filter(Boolean)
+    .join(SEP);
+  return { text, thinking, tools };
 }
 
 function extractCursorDelta(entry: Record<string, unknown>): SearchDocumentDelta {

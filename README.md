@@ -115,7 +115,7 @@ scanner.close()
 
 The scanner can index local **OpenAI Codex CLI** rollout sessions, **Cursor**
 agent-transcripts (`~/.cursor/projects/<slug>/agent-transcripts/`), **GitHub Copilot CLI**,
-and **Grok Build** history alongside the
+**Grok Build** and **Gemini CLI** history alongside the
 default Threadbase/Claude history, normalizing all of them into the same
 `ConversationMeta` model. Extra providers are **opt-in**: pass `providers` and
 the matching `*Roots` (no home directory is scanned by default). Cursor Composer
@@ -130,23 +130,24 @@ import { join } from 'node:path'
 const scanner = new ConversationScanner()
 
 const result = await scanner.scan({
-  providers: ['claude-code', 'codex-cli', 'cursor', 'copilot', 'grok-build'],
+  providers: ['claude-code', 'codex-cli', 'cursor', 'copilot', 'grok-build', 'gemini-cli'],
   codexRoots: [join(homedir(), '.codex/sessions')],
   cursorRoots: [join(homedir(), '.cursor/projects')],
   copilotRoots: [join(homedir(), '.copilot/session-state')],
   grokRoots: [join(homedir(), '.grok')],
+  geminiRoots: [join(homedir(), '.gemini')],
 })
 
 // Each meta carries its source provider
 for (const c of result.conversations) {
-  console.log(c.provider) // 'claude-code' | 'codex-cli' | 'cursor' | 'copilot' | 'grok-build'
+  console.log(c.provider) // 'claude-code' | 'codex-cli' | 'cursor' | 'copilot' | 'grok-build' | 'gemini-cli'
 }
 
 // Search across all, or filter to one provider
 const cursorHits = await scanner.search('refactor', { provider: 'cursor' })
 ```
 
-`codexRoots` / `cursorRoots` / `copilotRoots` / `grokRoots` entries must be absolute paths — expand `~` before
+`codexRoots` / `cursorRoots` / `copilotRoots` / `grokRoots` / `geminiRoots` entries must be absolute paths — expand `~` before
 passing them (e.g. ``join(homedir(), '.cursor/projects')``). Codex and Cursor
 metas also set `kind` (`'conversation'` | `'task'`) and `externalSessionId`
 when available.
@@ -186,6 +187,17 @@ The selected model never changes provider identity.
 Supported: Grok Build 2.x unified CLI (`grok --version` prints `[unified]`).
 Legacy 1.x `updates.jsonl` is best-effort from leftover dirs on this machine.
 A PATH `grok` 1.0.1 npm CLI is a different product and is not this provider.
+
+**Gemini CLI** (wire name **`gemini-cli`**).
+Pass the Gemini home (`GEMINI_DIR`, default `~/.gemini`) or its `tmp/` directory as `geminiRoots`.
+Verified against Gemini CLI 0.74.1:
+
+- Sessions are `tmp/<project>/chats/session-<time>-<id>.jsonl`; a subagent's is `tmp/<project>/chats/<parentSessionId>/<id>.jsonl` and sets `isSubagent` and `parentSessionId`.
+- The project path comes from `tmp/<project>/.project_root`.
+- The file is a log that Gemini CLI replays: records are rewritten by id, edited with `$patch`, and dropped with `$rewindTo`. The scanner replays it the same way, so a rewound turn is not shown.
+- The `<session_context>` prompt Gemini CLI injects is skipped, as are info and warning notes. A failed turn (`error` record) is shown as the assistant's reply.
+- The generated `summary` is the session's tool title; otherwise the first prompt names it.
+- Legacy whole-file `session-*.json` sessions are not read.
 
 #### Resolving an id to its transcript file
 
