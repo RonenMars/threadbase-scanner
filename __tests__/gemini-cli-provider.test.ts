@@ -7,8 +7,9 @@ import {
   geminiRecordToMessages,
   parseGeminiConversation,
 } from "../src/providers/gemini-cli";
+import { parseMetaWithProvider } from "../src/providers/parse";
 import { optInProvider } from "../src/providers/registry";
-import { extractSearchDelta } from "../src/search-document";
+import { appendSearchDelta, emptySearchDocument, extractSearchDelta } from "../src/search-document";
 
 const HOME = join(__dirname, "..", "__fixtures__", "gemini-cli");
 const CHATS = join(HOME, "tmp", "project", "chats");
@@ -157,5 +158,16 @@ describe("GeminiCliProvider", () => {
     expect(all("thinking")).toContain("Cataloging directory and reading notes");
     expect(all("tools")).toContain("cat /home/user/project/notes.txt");
     expect(all("tools")).toContain("Path not in workspace");
+  });
+
+  it("builds the search document from the replayed records, not every line", async () => {
+    let doc = emptySearchDocument();
+    await parseMetaWithProvider(new GeminiCliProvider(), MAIN, "gemini", TIER, (entry) => {
+      doc = appendSearchDelta(doc, extractSearchDelta(entry));
+    });
+    // "Nice" was removed by $patch.removeIds; the shell call was written three times.
+    expect(doc.text).not.toContain("Nice");
+    expect(doc.text).toContain("what is 2+2");
+    expect(doc.tools.split("cat /home/user/project/notes.txt").length - 1).toBe(1);
   });
 });

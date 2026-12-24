@@ -196,10 +196,8 @@ function extractCopilotDelta(entry: Record<string, unknown>): SearchDocumentDelt
 }
 
 // Gemini CLI's text, thoughts, tool arguments and tool output, through the
-// provider's own record mapping.
-// ponytail: per-line, so a reply rewritten as its tools complete is indexed once
-// per rewrite and text a $rewindTo dropped stays searchable. Index from the
-// replayed records in finalize if duplicate hits matter.
+// provider's own record mapping. Fed the replayed records, not raw lines
+// (GeminiCliProvider.searchEntries).
 function extractGeminiDelta(entry: Record<string, unknown>): SearchDocumentDelta {
   const messages = geminiRecordToMessages(entry);
   const thinking = (Array.isArray(entry.thoughts) ? entry.thoughts : [])

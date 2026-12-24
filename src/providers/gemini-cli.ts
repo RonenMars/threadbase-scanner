@@ -108,6 +108,12 @@ export class GeminiCliProvider implements ScannerProvider<GeminiAccumulator> {
     applyGeminiLine(acc, entry);
   }
 
+  // Index the replayed records: a reply rewritten as its tools complete counts
+  // once, and records a $rewindTo or removeIds dropped are not searchable.
+  searchEntries(acc: GeminiAccumulator): Iterable<GeminiRecord> {
+    return acc.records.values();
+  }
+
   finalize(
     acc: GeminiAccumulator,
     filePath: string,

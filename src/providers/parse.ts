@@ -30,7 +30,7 @@ export async function parseMetaWithProvider(
       }
       try {
         provider.reduceEntry(acc, entry, tier);
-        onEntry?.(entry);
+        if (!provider.searchEntries) onEntry?.(entry);
       } catch (err) {
         // A provider reducer should never throw, but one bad line must not kill
         // the whole file.
@@ -42,5 +42,8 @@ export async function parseMetaWithProvider(
     return null;
   }
 
+  if (onEntry && provider.searchEntries) {
+    for (const entry of provider.searchEntries(acc)) onEntry(entry);
+  }
   return provider.finalize(acc, filePath, account, tier);
 }
