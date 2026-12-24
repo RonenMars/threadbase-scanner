@@ -60,7 +60,7 @@ Do not copy Claude's resumable fold into a SQLite agent.
 `discover` / `canParse` / `createEmptyAccumulator` / `reduceEntry` / `finalize`.
 
 - Add one entry to `OPT_IN_PROVIDERS` in `src/providers/registry.ts` (name, roots key, the `account` its `discover` stamps, factory, `parse<Name>Conversation`). Both engines read discovery, the deleted-file reconcile scope, the sniff and get-conversation/page from it. Its position is the `canParse` sniff order: put it after any provider that must claim a shared shape first.
-- Add its roots flag to `cli/provider-options.ts` when that file exists.
+- Add its roots flag to `cli/provider-options.ts` (`ROOTS` and an `.option`); a test fails until you do.
 - Export from `src/index.ts`. Add `parse<Name>Conversation` when the format is not Threadbase JSONL.
 
 ## 3. Fixtures + tests

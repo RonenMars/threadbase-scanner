@@ -391,8 +391,8 @@ threadbase-scanner profiles remove work
 | `--include` | list | `all\|conversations\|subagents\|teammates` |
 | `--tier` | list, scan | Content tier: `standard\|full` |
 | `--json` | all | JSON output |
-| `--providers` | list, search, scan, show | Comma-separated `claude-code,codex-cli,cursor,copilot,grok-build`. Default: `claude-code` plus each provider given roots. An unknown name, or a provider without its roots flag, is an error |
-| `--codex-roots`, `--cursor-roots`, `--copilot-roots`, `--grok-roots` | list, search, scan, show | Comma-separated roots for that provider, resolved to absolute paths |
+| `--providers` | list, search, scan, show | Comma-separated `claude-code,codex-cli,cursor,copilot,grok-build,gemini-cli`. Default: `claude-code` plus each provider given roots. An unknown name, or a provider without its roots flag, is an error |
+| `--codex-roots`, `--cursor-roots`, `--copilot-roots`, `--grok-roots`, `--gemini-roots` | list, search, scan, show | Comma-separated roots for that provider, resolved to absolute paths |
 
 ## ConversationMeta Fields
 

@@ -2,7 +2,8 @@ import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { providerScanOptions } from "../cli/provider-options";
+import { providerScanOptions, ROOTS } from "../cli/provider-options";
+import { OPT_IN_PROVIDERS } from "../src/providers/registry";
 
 describe("providerScanOptions", () => {
   it("leaves providers unset when no provider flag is given", () => {
@@ -25,6 +26,12 @@ describe("providerScanOptions", () => {
   it("uses an explicit --providers list as given, accepting the cursor-cli alias", () => {
     const out = providerScanOptions({ providers: "cursor-cli", cursorRoots: "/x" });
     expect(out.providers).toEqual(["cursor"]);
+  });
+
+  it("has a roots flag for every opt-in provider in the registry", () => {
+    expect(Object.fromEntries(Object.entries(ROOTS).map(([name, { key }]) => [name, key]))).toEqual(
+      Object.fromEntries(OPT_IN_PROVIDERS.map((p) => [p.name, p.rootsKey])),
+    );
   });
 
   it("rejects an unknown provider", () => {
