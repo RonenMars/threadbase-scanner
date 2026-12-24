@@ -51,14 +51,16 @@ Double-count traps (document the preference in the PR): Cursor agent-transcripts
 ## 1. Name
 
 - `ScannerProviderName` + `ProviderName` + `ScanOptions.*Roots` (mirror `codexRoots`).
+- The name lists in `src/providers/provider.ts` (`canonicalizeProviderName`, `isFullReparseProvider`).
 
-Today Codex and Cursor are hard-wired in `scanner.ts` / `index-engine.ts`. A new provider adds another gated `if` like those. Do not build a generic registry unless the user asked — but do not copy Claude's resumable fold into a SQLite agent.
+Do not copy Claude's resumable fold into a SQLite agent.
 
 ## 2. Provider class
 
 `discover` / `canParse` / `createEmptyAccumulator` / `reduceEntry` / `finalize`.
 
-- Wire `discoverWithProviders`, `indexAll`, `resolveProviderForFile`, get-conversation/page.
+- Add one entry to `OPT_IN_PROVIDERS` in `src/providers/registry.ts` (name, roots key, the `account` its `discover` stamps, factory, `parse<Name>Conversation`). Both engines read discovery, the deleted-file reconcile scope, the sniff and get-conversation/page from it. Its position is the `canParse` sniff order: put it after any provider that must claim a shared shape first.
+- Add its roots flag to `cli/provider-options.ts` when that file exists.
 - Export from `src/index.ts`. Add `parse<Name>Conversation` when the format is not Threadbase JSONL.
 
 ## 3. Fixtures + tests

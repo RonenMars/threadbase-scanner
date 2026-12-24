@@ -37,22 +37,15 @@ import {
 } from "./persistent/paged-reader";
 import type { Checkpoint } from "./persistent/repositories/checkpoints.repo";
 import { getProjectsDir, loadProfiles } from "./profiles";
-import { CodexCliProvider, parseCodexConversation } from "./providers/codex-cli";
-import { CopilotProvider, parseCopilotConversation } from "./providers/copilot";
-import { CursorProvider, parseCursorConversation } from "./providers/cursor";
-import { GrokBuildProvider, parseGrokConversation } from "./providers/grok-build";
 import { parseMetaWithProvider } from "./providers/parse";
 import {
   CLAUDE_CODE_PROVIDER,
-  CODEX_CLI_PROVIDER,
-  COPILOT_PROVIDER,
-  CURSOR_PROVIDER,
   canonicalizeProviderList,
-  GROK_BUILD_PROVIDER,
   isFullReparseProvider,
   providerMatches,
   type ScannerProvider,
 } from "./providers/provider";
+import { activeOptInProviders, OPT_IN_PROVIDERS, optInProvider } from "./providers/registry";
 import { ThreadbaseProvider } from "./providers/threadbase";
 import {
   appendSearchDelta,
@@ -1208,27 +1201,9 @@ export class ConversationScanner {
         work.push({ ...f, provider });
       }
     }
-    if (enabled.includes(CODEX_CLI_PROVIDER) && (options.codexRoots?.length ?? 0) > 0) {
-      const provider = new CodexCliProvider();
-      for (const f of await provider.discover(options.codexRoots as string[])) {
-        work.push({ ...f, provider });
-      }
-    }
-    if (enabled.includes(CURSOR_PROVIDER) && (options.cursorRoots?.length ?? 0) > 0) {
-      const provider = new CursorProvider();
-      for (const f of await provider.discover(options.cursorRoots as string[])) {
-        work.push({ ...f, provider });
-      }
-    }
-    if (enabled.includes(COPILOT_PROVIDER) && (options.copilotRoots?.length ?? 0) > 0) {
-      const provider = new CopilotProvider();
-      for (const f of await provider.discover(options.copilotRoots as string[])) {
-        work.push({ ...f, provider });
-      }
-    }
-    if (enabled.includes(GROK_BUILD_PROVIDER) && (options.grokRoots?.length ?? 0) > 0) {
-      const provider = new GrokBuildProvider();
-      for (const f of await provider.discover(options.grokRoots as string[])) {
+    for (const { entry, roots } of activeOptInProviders(enabled, options)) {
+      const provider = entry.create();
+      for (const f of await provider.discover(roots)) {
         work.push({ ...f, provider });
       }
     }
@@ -1243,12 +1218,8 @@ export class ConversationScanner {
     filePath: string,
     previous: ConversationMeta | null,
   ): Promise<ScannerProvider | undefined> {
-    if (previous?.provider === CODEX_CLI_PROVIDER) return new CodexCliProvider();
-    if (providerMatches(previous?.provider, CURSOR_PROVIDER)) {
-      return new CursorProvider();
-    }
-    if (previous?.provider === COPILOT_PROVIDER) return new CopilotProvider();
-    if (previous?.provider === GROK_BUILD_PROVIDER) return new GrokBuildProvider();
+    const known = optInProvider(previous?.provider);
+    if (known) return known.create();
     if (previous?.provider) return undefined; // known Threadbase
     let sample = "";
     try {
@@ -1276,14 +1247,10 @@ export class ConversationScanner {
     } catch {
       return undefined;
     }
-    const cursor = new CursorProvider();
-    if (cursor.canParse(filePath, sample)) return cursor;
-    const grok = new GrokBuildProvider();
-    if (grok.canParse(filePath, sample)) return grok;
-    const codex = new CodexCliProvider();
-    if (codex.canParse(filePath, sample)) return codex;
-    const copilot = new CopilotProvider();
-    if (copilot.canParse(filePath, sample)) return copilot;
+    for (const entry of OPT_IN_PROVIDERS) {
+      const provider = entry.create();
+      if (provider.canParse(filePath, sample)) return provider;
+    }
     return undefined;
   }
 
@@ -1384,9 +1351,7 @@ function parseIndexedConversation(
   filePath: string,
   account: string,
 ): Promise<Conversation | null> {
-  if (provider === CODEX_CLI_PROVIDER) return parseCodexConversation(filePath, account);
-  if (provider === CURSOR_PROVIDER) return parseCursorConversation(filePath, account);
-  if (provider === COPILOT_PROVIDER) return parseCopilotConversation(filePath, account);
-  if (provider === GROK_BUILD_PROVIDER) return parseGrokConversation(filePath, account);
+  const optIn = optInProvider(provider);
+  if (optIn) return optIn.parseConversation(filePath, account);
   return parseConversation(filePath, account);
 }
