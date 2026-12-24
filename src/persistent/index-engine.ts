@@ -4,21 +4,14 @@ import { memoByPath, type ProjectRoot, readGitBranch, readProjectRoot } from "..
 import { getLogger } from "../logger";
 import { nameStoreSlotsFor } from "../name-stores";
 import { getProjectsDir } from "../profiles";
-import { CodexCliProvider, parseCodexConversation } from "../providers/codex-cli";
-import { CopilotProvider, parseCopilotConversation } from "../providers/copilot";
-import { CursorProvider, parseCursorConversation } from "../providers/cursor";
-import { GrokBuildProvider, parseGrokConversation } from "../providers/grok-build";
 import { parseMetaWithProvider } from "../providers/parse";
 import {
   CLAUDE_CODE_PROVIDER,
-  CODEX_CLI_PROVIDER,
-  COPILOT_PROVIDER,
-  CURSOR_PROVIDER,
   canonicalizeProviderList,
-  GROK_BUILD_PROVIDER,
   isFullReparseProvider,
   type ScannerProvider,
 } from "../providers/provider";
+import { activeOptInProviders, optInProvider } from "../providers/registry";
 import { appendSearchDelta, emptySearchDocument, extractSearchDelta } from "../search-document";
 import { resolveTier } from "../tiers";
 import type {
@@ -133,28 +126,11 @@ export class PersistentEngine {
       for (const f of gated) discovered.push(f);
     }
 
-    const codex = new CodexCliProvider();
-    if (enabled.includes(CODEX_CLI_PROVIDER) && (options.codexRoots?.length ?? 0) > 0) {
-      for (const f of await codex.discover(options.codexRoots as string[])) {
-        discovered.push({ ...f, provider: codex });
-      }
-    }
-    const cursor = new CursorProvider();
-    if (enabled.includes(CURSOR_PROVIDER) && (options.cursorRoots?.length ?? 0) > 0) {
-      for (const f of await cursor.discover(options.cursorRoots as string[])) {
-        discovered.push({ ...f, provider: cursor });
-      }
-    }
-    const copilot = new CopilotProvider();
-    if (enabled.includes(COPILOT_PROVIDER) && (options.copilotRoots?.length ?? 0) > 0) {
-      for (const f of await copilot.discover(options.copilotRoots as string[])) {
-        discovered.push({ ...f, provider: copilot });
-      }
-    }
-    const grok = new GrokBuildProvider();
-    if (enabled.includes(GROK_BUILD_PROVIDER) && (options.grokRoots?.length ?? 0) > 0) {
-      for (const f of await grok.discover(options.grokRoots as string[])) {
-        discovered.push({ ...f, provider: grok });
+    const optIn = activeOptInProviders(enabled, options);
+    for (const { entry, roots } of optIn) {
+      const provider = entry.create();
+      for (const f of await provider.discover(roots)) {
+        discovered.push({ ...f, provider });
       }
     }
     let scanned = 0;
@@ -208,18 +184,7 @@ export class PersistentEngine {
     if (enabled.includes(CLAUDE_CODE_PROVIDER)) {
       for (const p of activeProfiles) coveredAccounts.add(p.id);
     }
-    if (enabled.includes(CODEX_CLI_PROVIDER) && (options.codexRoots?.length ?? 0) > 0) {
-      coveredAccounts.add("codex");
-    }
-    if (enabled.includes(CURSOR_PROVIDER) && (options.cursorRoots?.length ?? 0) > 0) {
-      coveredAccounts.add("cursor");
-    }
-    if (enabled.includes(COPILOT_PROVIDER) && (options.copilotRoots?.length ?? 0) > 0) {
-      coveredAccounts.add("copilot");
-    }
-    if (enabled.includes(GROK_BUILD_PROVIDER) && (options.grokRoots?.length ?? 0) > 0) {
-      coveredAccounts.add(GROK_BUILD_PROVIDER);
-    }
+    for (const { entry } of optIn) coveredAccounts.add(entry.account);
     // Canonical form on both sides: the stored paths are canonical, and a
     // discovery source that emits native separators would otherwise leave every
     // one of its files out of the seen-set and get them marked deleted.
@@ -546,13 +511,7 @@ export class PersistentEngine {
     // (see indexFile) is the upgrade path if their files grow large.
     if (isFullReparseProvider(meta.provider)) {
       const conversation =
-        meta.provider === CODEX_CLI_PROVIDER
-          ? await parseCodexConversation(filePath, meta.account)
-          : meta.provider === CURSOR_PROVIDER
-            ? await parseCursorConversation(filePath, meta.account)
-            : meta.provider === GROK_BUILD_PROVIDER
-              ? await parseGrokConversation(filePath, meta.account)
-              : await parseCopilotConversation(filePath, meta.account);
+        (await optInProvider(meta.provider)?.parseConversation(filePath, meta.account)) ?? null;
       if (!conversation) return null;
       return pageOfConversation(conversation, options);
     }
