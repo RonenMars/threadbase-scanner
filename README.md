@@ -363,6 +363,9 @@ threadbase-scanner list --since 7d --project my-app --include conversations
 # Full-text search
 threadbase-scanner search "fix bug" --limit 10
 
+# Include Codex CLI sessions (claude-code stays on; roots may be relative)
+threadbase-scanner list --codex-roots ~/.codex/sessions
+
 # Show a full conversation (prefix match on session ID)
 threadbase-scanner show 879dd66c
 
@@ -388,6 +391,8 @@ threadbase-scanner profiles remove work
 | `--include` | list | `all\|conversations\|subagents\|teammates` |
 | `--tier` | list, scan | Content tier: `standard\|full` |
 | `--json` | all | JSON output |
+| `--providers` | list, search, scan, show | Comma-separated `claude-code,codex-cli,cursor,copilot,grok-build,gemini-cli`. Default: `claude-code` plus each provider given roots. An unknown name, or a provider without its roots flag, is an error |
+| `--codex-roots`, `--cursor-roots`, `--copilot-roots`, `--grok-roots`, `--gemini-roots` | list, search, scan, show | Comma-separated roots for that provider, resolved to absolute paths |
 
 ## ConversationMeta Fields
 

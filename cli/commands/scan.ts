@@ -1,10 +1,10 @@
 import type { Command } from "commander";
 import { loadProfiles } from "../../src/profiles";
 import { ConversationScanner } from "../../src/scanner";
+import { addProviderOptions, providerScanOptions } from "../provider-options";
 
 export function registerScanCommand(program: Command): void {
-  program
-    .command("scan")
+  addProviderOptions(program.command("scan"))
     .description("Scan all conversations (refresh)")
     .option("--tier <name>", "Content tier", "standard")
     .option("--json", "JSON output", false)
@@ -16,6 +16,7 @@ export function registerScanCommand(program: Command): void {
         const start = Date.now();
         const result = await scanner.scan({
           profiles,
+          ...providerScanOptions(opts),
           tier: opts.tier,
           limit: undefined,
           onProgress: (scanned, total) => {
