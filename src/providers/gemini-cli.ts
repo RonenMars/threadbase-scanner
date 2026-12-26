@@ -36,7 +36,12 @@ import {
 //   { $rewindTo: id }            drops that record and everything after it.
 // So a message can only be read once the whole file is replayed: the accumulator
 // keeps the records by id, exactly as Gemini CLI's own loader does, and every
-// message is built in finalize. Legacy whole-file `session-*.json` is not read.
+// message is built in finalize.
+//
+// Older Gemini CLI wrote a session as one JSON document, `session-*.json`: the
+// header with every record in `messages`. Gemini CLI still reads those, and on
+// resume appends them to a new `.jsonl` beside the `.json`, which it keeps; so a
+// `.json` with a `.jsonl` twin is skipped as the same session.
 //
 // Record types: user (content is a string or Part[]; text parts are the prompt,
 // functionResponse parts are tool results), gemini (content, toolCalls[], thoughts[],
@@ -67,10 +72,10 @@ export class GeminiCliProvider implements ScannerProvider<GeminiAccumulator> {
         // Accept the Gemini home or its tmp/ directory.
         paths = await fg(
           [
-            "tmp/*/chats/session-*.jsonl",
-            "tmp/*/chats/*/*.jsonl",
-            "*/chats/session-*.jsonl",
-            "*/chats/*/*.jsonl",
+            "tmp/*/chats/session-*.{json,jsonl}",
+            "tmp/*/chats/*/*.{json,jsonl}",
+            "*/chats/session-*.{json,jsonl}",
+            "*/chats/*/*.{json,jsonl}",
           ],
           { cwd: root, absolute: true, dot: false, unique: true },
         );
@@ -78,7 +83,9 @@ export class GeminiCliProvider implements ScannerProvider<GeminiAccumulator> {
         log.warn({ root, err }, "gemini discovery: glob failed");
         continue;
       }
+      const found = new Set(paths);
       for (const filePath of paths) {
+        if (found.has(`${filePath}l`)) continue;
         try {
           const s = await stat(filePath);
           if (s.size > 0) results.push({ filePath: canonicalPath(filePath), account: "gemini" });
@@ -90,7 +97,10 @@ export class GeminiCliProvider implements ScannerProvider<GeminiAccumulator> {
     return results;
   }
 
-  canParse(_filePath: string, sample: string): boolean {
+  canParse(filePath: string, sample: string): boolean {
+    if (filePath.endsWith(".json")) {
+      return /"sessionId"\s*:\s*"/.test(sample) && /"projectHash"\s*:\s*"/.test(sample);
+    }
     for (const line of sample.split("\n")) {
       if (!line.trim()) continue;
       try {

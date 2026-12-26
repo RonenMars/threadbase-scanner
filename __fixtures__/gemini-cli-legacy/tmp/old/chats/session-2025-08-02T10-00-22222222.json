@@ -1,0 +1,21 @@
+{
+  "sessionId": "22222222-0000-4000-8000-000000000002",
+  "projectHash": "2222222222222222222222222222222222222222222222222222222222222222",
+  "startTime": "2025-08-02T10:00:00.000Z",
+  "lastUpdated": "2025-08-02T10:00:10.000Z",
+  "messages": [
+    {
+      "id": "n1",
+      "timestamp": "2025-08-02T10:00:00.000Z",
+      "type": "user",
+      "content": "resumed later"
+    },
+    {
+      "id": "n2",
+      "timestamp": "2025-08-02T10:00:10.000Z",
+      "type": "gemini",
+      "content": "ok",
+      "model": "gemini-2.5-pro"
+    }
+  ]
+}

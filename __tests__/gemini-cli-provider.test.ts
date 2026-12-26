@@ -17,6 +17,17 @@ const MAIN = join(CHATS, "session-2026-12-24T00-27-00000000.jsonl");
 const PARENT_ID = "00000000-0000-4000-8000-000000000001";
 const SUB = join(CHATS, PARENT_ID, "00000000-0000-4000-8000-0000000000a1.jsonl");
 const TIER = { previewMax: 500, snippetMax: 5000 };
+const LEGACY_CHATS = join(
+  __dirname,
+  "..",
+  "__fixtures__",
+  "gemini-cli-legacy",
+  "tmp",
+  "old",
+  "chats",
+);
+const LEGACY = join(LEGACY_CHATS, "session-2025-08-01T10-00-11111111.json");
+const CONVERTED = join(LEGACY_CHATS, "session-2025-08-02T10-00-22222222");
 
 async function meta(filePath: string) {
   const provider = new GeminiCliProvider();
@@ -169,5 +180,36 @@ describe("GeminiCliProvider", () => {
     expect(doc.text).not.toContain("Nice");
     expect(doc.text).toContain("what is 2+2");
     expect(doc.tools.split("cat /home/user/project/notes.txt").length - 1).toBe(1);
+  });
+});
+
+describe("GeminiCliProvider: legacy whole-file session-*.json", () => {
+  it("discovers a .json session, and only the .jsonl once Gemini CLI converted it", async () => {
+    const files = await new GeminiCliProvider().discover([join(LEGACY_CHATS, "..", "..", "..")]);
+    expect(files.map((f) => f.filePath).sort()).toEqual([LEGACY, `${CONVERTED}.jsonl`].sort());
+  });
+
+  it("claims a pretty-printed .json by its header", () => {
+    const sample = '{\n  "sessionId": "s",\n  "projectHash": "h",\n  "messages": [\n';
+    expect(new GeminiCliProvider().canParse(LEGACY, sample)).toBe(true);
+    expect(new GeminiCliProvider().canParse(LEGACY, '{\n  "sessionId": "s",\n')).toBe(false);
+  });
+
+  it("parses the conversation and its metadata", async () => {
+    const convo = await parseGeminiConversation(LEGACY, "gemini");
+    expect(convo?.messages.map((m) => [m.role, m.text])).toEqual([
+      ["user", "summarize README.md"],
+      ["assistant", ""],
+      ["assistant", "It is a one-line README titled Old project."],
+    ]);
+    const m = await parseMetaWithProvider(new GeminiCliProvider(), LEGACY, "gemini", TIER);
+    expect(m).toMatchObject({
+      provider: "gemini-cli",
+      sessionId: "11111111-0000-4000-8000-000000000001",
+      sessionName: "summarize README.md",
+      projectPath: "/home/user/old-project",
+      toolNames: ["read_file"],
+      model: "gemini-2.5-pro",
+    });
   });
 });
