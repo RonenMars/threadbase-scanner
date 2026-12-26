@@ -127,3 +127,42 @@ describe("persistent SQLite Gemini CLI indexing", () => {
     scanner.close();
   });
 });
+
+describe("persistent SQLite Gemini CLI indexing: legacy session-*.json", () => {
+  const LEGACY = join(__dirname, "..", "__fixtures__", "gemini-cli-legacy");
+  const LEGACY_ID = "11111111-0000-4000-8000-000000000001";
+  const CONVERTED_ID = "22222222-0000-4000-8000-000000000002";
+
+  it("indexes, searches and pages a .json session, and a converted one once", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "gemini-legacy-"));
+    const geminiRoot = join(dir, ".gemini");
+    cpSync(LEGACY, geminiRoot, { recursive: true });
+    const legacyPath = join(
+      geminiRoot,
+      "tmp",
+      "old",
+      "chats",
+      "session-2025-08-01T10-00-11111111.json",
+    );
+    const scanner = new ConversationScanner({ persistent: { dbPath: join(dir, "index.db") } });
+    try {
+      const result = await scanner.scan({
+        profiles: [],
+        providers: ["gemini-cli"],
+        geminiRoots: [geminiRoot],
+      });
+      const ids = (result.conversations as ConversationMeta[]).map((c) => c.sessionId).sort();
+      expect(ids).toEqual([LEGACY_ID, CONVERTED_ID]);
+
+      const hits = await scanner.search("one-line README", { provider: "gemini-cli" });
+      expect(hits.map((h) => h.meta.sessionId)).toEqual([LEGACY_ID]);
+
+      const page = await scanner.parseSingleFilePage(legacyPath, undefined, { limit: 50 });
+      expect(page?.total).toBe(3);
+      expect(page?.conversation.sessionId).toBe(LEGACY_ID);
+    } finally {
+      scanner.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
